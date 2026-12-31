@@ -3,20 +3,15 @@
 <package format="3">
   <name>ros2_gemini_bridge</name>
   <version>2.0.0</version>
-  <description>ROS 2 bridge nodes for Google DeepMind Gemini Robotics 2.0 and Gemini Robotics ER 2</description>
+  <description>ROS 2 bridge nodes for Google DeepMind Gemini Robotics ER 2</description>
   <maintainer email="pgeedh@users.noreply.github.com">Pruthvi Geedh</maintainer>
-  <license>Apache-2.0</license>
+  <license>MIT</license>
 
   <depend>rclpy</depend>
   <depend>sensor_msgs</depend>
-  <depend>geometry_msgs</depend>
   <depend>std_msgs</depend>
-  <depend>vision_msgs</depend>
   <depend>cv_bridge</depend>
 
-  <test_depend>ament_copyright</test_depend>
-  <test_depend>ament_flake8</test_depend>
-  <test_depend>ament_pep257</test_depend>
   <test_depend>python3-pytest</test_depend>
 
   <export>

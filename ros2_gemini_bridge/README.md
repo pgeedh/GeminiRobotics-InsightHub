@@ -1,64 +1,22 @@
-# ROS 2 Gemini Robotics Bridge (`ros2_gemini_bridge`)
+# ros2_gemini_bridge
 
-This package provides native **ROS 2 Humble / Iron / Jazzy** nodes connecting robotic sensor topics (cameras, RGB-D streams, goal commands) directly to Google DeepMind's **Gemini Robotics 2.0** and **Gemini Robotics ER 2** models.
+Experimental ROS 2 nodes for Gemini Robotics ER 2. They have been tested with stubbed ROS modules, not on a live ROS 2 system or a robot.
 
----
+| Node | Subscribes | Publishes |
+| :--- | :--- | :--- |
+| `gemini_perception_node` | `/camera/color/image_raw` | `/gemini/detections` (JSON points, `[y, x]` on 0-1000) |
+| `gemini_planner_node` | `/gemini/goal_command` | `/gemini/execution_plan` (JSON steps) |
 
-## 📦 Package Contents
+Both publish `std_msgs/String`, and publish nothing when a call fails. The output is model text: validate it before anything moves.
 
-| Node | Executable | Description |
-|------|------------|-------------|
-| **Perception Node** | `gemini_perception_node` | Subscribes to camera image stream (`/camera/color/image_raw`), queries Gemini Robotics ER 2 for 2D/3D spatial bounding boxes and grasp affordance points, and publishes detections to `/gemini/detections` and `/gemini/target_grasp_pose`. |
-| **Planner Node** | `gemini_planner_node` | Listens for natural language commands on `/gemini/goal_command`, performs whole-body task decomposition, and publishes executable action plans to `/gemini/execution_plan`. |
+Put this folder in your workspace's `src/`, then:
 
----
-
-## 🚀 Quick Start & Build
-
-### 1. Source ROS 2 and Build Package
 ```bash
-# In your ROS 2 colcon workspace (e.g. ~/ros2_ws)
-cd ~/ros2_ws/src
-ln -s /path/to/ros2_gemini_bridge .
-cd ~/ros2_ws
+pip install "google-genai>=1.55" pillow
+export GEMINI_API_KEY=...
 colcon build --packages-select ros2_gemini_bridge
 source install/setup.bash
+ros2 run ros2_gemini_bridge gemini_perception_node
 ```
 
-### 2. Configure Environment
-```bash
-export GEMINI_API_KEY="your-gemini-api-key"
-export GEMINI_ROBOTICS_MODEL="gemini-robotics-er-2-preview"
-```
-
-### 3. Run Nodes
-```bash
-# Launch Perception Bridge
-ros2 run ros2_gemini_bridge gemini_perception_node --ros-args -p image_topic:=/camera/color/image_raw
-
-# Launch Planner Bridge in another terminal
-ros2 run ros2_gemini_bridge gemini_planner_node
-```
-
-### 4. Test with Sample Goal Command
-```bash
-ros2 topic pub --once /gemini/goal_command std_msgs/msg/String "data: 'Find the red cylinder, pick it up with right arm, and place on assembly table'"
-```
-
----
-
-## 📡 Published & Subscribed Topics
-
-### `gemini_perception_node`
-- **Subscribed**:
-  - `/camera/color/image_raw` (`sensor_msgs/msg/Image`) - Camera feed
-  - `/gemini/prompt_override` (`std_msgs/msg/String`) - Dynamic query override
-- **Published**:
-  - `/gemini/detections` (`std_msgs/msg/String`) - JSON formatted 2D/3D bounding boxes
-  - `/gemini/target_grasp_pose` (`geometry_msgs/msg/PoseStamped`) - 3D Grasp Target
-
-### `gemini_planner_node`
-- **Subscribed**:
-  - `/gemini/goal_command` (`std_msgs/msg/String`) - Natural language mission command
-- **Published**:
-  - `/gemini/execution_plan` (`std_msgs/msg/String`) - Decomposed plan JSON with ASIMOV safety checks
+Parameters: `model` (both), and `prompt`, `image_topic`, `query_interval_sec` (perception).
