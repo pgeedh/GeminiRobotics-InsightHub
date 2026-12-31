@@ -15,22 +15,22 @@ from dotenv import load_dotenv
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
 load_dotenv()
-API_KEY = os.getenv("GEMINI_API_KEY")
+from gemini_client import DEFAULT_MODEL, EXAMPLE_BANNER, generate, has_api_key, image_part
 
 def interactive_test_loop():
     print("=" * 60)
     print("Gemini Robotics 2.0 Interactive Testing Sandbox")
     print("=" * 60)
     print("Feed any image and test prompt to evaluate spatial grounding & planning.")
-    print("API Key Status:", "Configured" if API_KEY else "Not set (Running high-fidelity mock telemetry)")
+    print("API Key Status:", "Configured" if has_api_key() else "Not set (only a hand-written example is shown)")
     print("=" * 60)
 
-    model_id = input("\nEnter Model ID [default: gemini-robotics-er-2]: ").strip() or "gemini-robotics-er-2"
+    model_id = input(f"\nEnter Model ID [default: {DEFAULT_MODEL}]: ").strip() or DEFAULT_MODEL
     img_path = input("Enter path to test image [default: assets/pointing_undefined.png]: ").strip() or "assets/pointing_undefined.png"
 
     if not os.path.exists(img_path):
-        print(f"[INFO] Generating test frame at: {img_path}")
-        Image.new('RGB', (640, 480), color=(35, 40, 50)).save(img_path)
+        print(f"[ERROR] Image not found: {img_path}")
+        return
 
     default_prompt = "Point to all manipulable tools and return JSON: [{\"point\": [y, x], \"label\": \"<name>\"}] with coordinates in 0-1000."
     print(f"\nDefault Prompt: {default_prompt}")
@@ -38,29 +38,16 @@ def interactive_test_loop():
 
     print(f"\n[EXECUTING TEST QUERY with {model_id}]...")
     
-    if API_KEY:
-        try:
-            from google import genai
-            from google.genai import types
-            client = genai.Client(api_key=API_KEY)
-            with open(img_path, "rb") as f:
-                img_data = f.read()
-            res = client.models.generate_content(
-                model=model_id,
-                contents=[types.Part.from_bytes(data=img_data, mime_type="image/png"), user_prompt],
-                config=types.GenerateContentConfig(temperature=0.2)
-            )
-            print("\n[RESPONSE]")
-            print(res.text)
-            return
-        except Exception as e:
-            print(f"[WARN] Live execution error ({e}). Returning grounded simulation...")
+    if has_api_key():
+        print("\n[RESPONSE]")
+        print(generate([image_part(img_path), user_prompt], model=model_id, temperature=0.2))
+        return
 
     mock_result = [
         {"point": [410, 320], "label": "test_object_alpha"},
         {"point": [680, 540], "label": "test_object_bravo"}
     ]
-    print("\n[RESPONSE (GROUNDED SIMULATION)]")
+    print("\n" + EXAMPLE_BANNER)
     print(json.dumps(mock_result, indent=2))
 
 if __name__ == "__main__":

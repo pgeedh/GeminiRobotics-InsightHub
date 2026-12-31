@@ -44,6 +44,7 @@ class TestGeminiRoboticsPlaybook(unittest.TestCase):
             'BENCHMARKS.md',
             'EMBODIED_REASONING_TIPS.md',
             'cli.py',
+            'gemini_client.py',
             'requirements.txt',
             'README.md',
             'i18n/README_ja.md',
@@ -101,7 +102,7 @@ class TestGeminiRoboticsPlaybook(unittest.TestCase):
 
         r6 = importlib.import_module("cookbook.06_vla_action_chunking_recipe")
         out6 = r6.simulate_vla_policy_inference()
-        self.assertIn("inference_latency_ms", out6)
+        self.assertTrue(out6["mock"])
 
     def test_multilingual_readmes_structure(self):
         """Verify international localized README files contain adequate sections."""

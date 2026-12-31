@@ -28,7 +28,7 @@ source install/setup.bash
 ### 2. Configure Environment
 ```bash
 export GEMINI_API_KEY="your-gemini-api-key"
-export GEMINI_ROBOTICS_MODEL="gemini-robotics-er-2"
+export GEMINI_ROBOTICS_MODEL="gemini-robotics-er-2-preview"
 ```
 
 ### 3. Run Nodes

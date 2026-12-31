@@ -3,7 +3,7 @@ Gemini Robotics 2.0 Cookbook: Recipe 1 - Spatial Perception & 6DoF Grasping
 Test 2D/3D spatial grounding, point detection, and 6DoF grasp affordances with any image.
 
 Usage:
-  python cookbook/01_spatial_perception_recipe.py [--image path/to/image.png] [--model gemini-robotics-er-2]
+  python cookbook/01_spatial_perception_recipe.py [--image path/to/image.png] [--model gemini-robotics-er-2-preview]
 """
 
 import os
@@ -25,20 +25,14 @@ except ImportError:
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-API_KEY = os.getenv("GEMINI_API_KEY")
+from gemini_client import DEFAULT_MODEL, EXAMPLE_BANNER, generate, has_api_key, image_part
 
-def run_spatial_recipe(image_path: str = "assets/pointing_undefined.png", model_name: str = "gemini-robotics-er-2"):
+def run_spatial_recipe(image_path: str = "assets/pointing_undefined.png", model_name: str = DEFAULT_MODEL):
     print("=" * 60)
     print("Recipe 1: Spatial Perception & 6DoF Grasping")
     print(f"Target Model: {model_name}")
     print(f"Input Image:  {image_path}")
     print("=" * 60)
-
-    if not os.path.exists(image_path) and Image:
-        try:
-            Image.new('RGB', (640, 480), color=(30, 35, 45)).save(image_path)
-        except Exception:
-            pass
 
     prompt = """
     Analyze the physical scene and detect all manipulable items.
@@ -63,26 +57,11 @@ def run_spatial_recipe(image_path: str = "assets/pointing_undefined.png", model_
     All 2D coordinates normalized to 0-1000. 3D coordinates in camera frame meters.
     """
 
-    if API_KEY and os.path.exists(image_path):
-        try:
-            from google import genai
-            from google.genai import types
-            client = genai.Client(api_key=API_KEY)
-            with open(image_path, "rb") as f:
-                img_data = f.read()
-            response = client.models.generate_content(
-                model=model_name,
-                contents=[types.Part.from_bytes(data=img_data, mime_type="image/png"), prompt],
-                config=types.GenerateContentConfig(
-                    temperature=0.2,
-                    thinking_config=types.ThinkingConfig(thinking_budget=1024)
-                )
-            )
-            print("\n[LIVE RESPONSE]")
-            print(response.text)
-            return response.text
-        except Exception as e:
-            print(f"[WARN] Live API request failed ({e}). Running simulated recipe...")
+    if has_api_key():
+        text = generate([image_part(image_path), prompt], model=model_name, temperature=0.2)
+        print("\n[LIVE RESPONSE]")
+        print(text)
+        return text
 
     sim_output = [
         {
@@ -116,13 +95,13 @@ def run_spatial_recipe(image_path: str = "assets/pointing_undefined.png", model_
             }
         }
     ]
-    print("\n[GROUNDED RECIPE OUTPUT]")
+    print("\n" + EXAMPLE_BANNER)
     print(json.dumps(sim_output, indent=2))
     return json.dumps(sim_output)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Recipe 1: Spatial Perception")
     parser.add_argument("--image", default="assets/pointing_undefined.png", help="Path to input image")
-    parser.add_argument("--model", default="gemini-robotics-er-2", help="Model ID")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="Model ID")
     args = parser.parse_args()
     run_spatial_recipe(args.image, args.model)

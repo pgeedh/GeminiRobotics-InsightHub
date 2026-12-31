@@ -37,7 +37,7 @@ except ImportError:
             class Param:
                 value = None
             p = Param()
-            if name == "model": p.value = "gemini-robotics-er-2"
+            if name == "model": p.value = "gemini-robotics-er-2-preview"
             elif name == "prompt": p.value = "Detect target object and output 3D position."
             elif name == "query_interval_sec": p.value = 2.0
             return p
@@ -56,7 +56,7 @@ class GeminiPerceptionNode(Node):
 
         # Parameters
         if ROS2_AVAILABLE:
-            self.declare_parameter('model', 'gemini-robotics-er-2')
+            self.declare_parameter('model', 'gemini-robotics-er-2-preview')
             self.declare_parameter('image_topic', '/camera/color/image_raw')
             self.declare_parameter('query_interval_sec', 3.0)
             self.declare_parameter('prompt', 'Detect graspable objects with 2D/3D boxes.')
@@ -67,7 +67,7 @@ class GeminiPerceptionNode(Node):
             self.default_prompt = self.get_parameter('prompt').get_parameter_value().string_value
             self.bridge = CvBridge()
         else:
-            self.model_name = os.getenv("GEMINI_ROBOTICS_MODEL", "gemini-robotics-er-2")
+            self.model_name = os.getenv("GEMINI_ROBOTICS_MODEL", "gemini-robotics-er-2-preview")
             self.image_topic = "/camera/color/image_raw"
             self.query_interval = 3.0
             self.default_prompt = "Detect graspable objects with 2D/3D boxes."
@@ -80,7 +80,7 @@ class GeminiPerceptionNode(Node):
             self.logger.info("✅ Gemini API Client connected.")
         else:
             self.client = None
-            self.logger.warn("⚠️ GEMINI_API_KEY not set. Operating in simulation fallback mode.")
+            self.logger.warn("⚠️ GEMINI_API_KEY not set. No model queries will run and nothing will be published.")
 
         self.last_query_time = 0.0
 
@@ -144,21 +144,18 @@ class GeminiPerceptionNode(Node):
                     ],
                     config=types.GenerateContentConfig(
                         temperature=0.2,
-                        thinking_config=types.ThinkingConfig(thinking_budget=1024)
+                        thinking_config=types.ThinkingConfig(thinking_level='medium'),
+                        response_mime_type='application/json'
                     )
                 )
                 raw_output = response.text
             except Exception as e:
-                self.logger.warn(f"Gemini API query error: {e}. Falling back to simulation.")
+                self.logger.error(f"Gemini API query failed, publishing nothing: {e}")
+                return
 
         if not raw_output:
-            raw_output = json.dumps([
-                {
-                    "label": "target_manipulation_part",
-                    "box_2d": [400, 450, 600, 550],
-                    "box_3d": {"center": [0.12, 0.48, 0.05], "size": [0.08, 0.08, 0.10]}
-                }
-            ])
+            self.logger.warn("No model output, publishing nothing.")
+            return
 
         self.publish_detections(raw_output, header)
 
@@ -199,7 +196,7 @@ def main(args=None):
         node = GeminiPerceptionNode()
         dummy_img = PILImage.new('RGB', (640, 480), color=(50, 50, 60))
         node.process_frame(dummy_img)
-        print("✅ Standalone perception cycle executed successfully.")
+        print("Standalone perception cycle finished.")
 
 if __name__ == '__main__':
     main()

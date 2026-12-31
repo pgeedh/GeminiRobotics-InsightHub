@@ -1,6 +1,5 @@
-from google import genai
-from google.genai import types
 import os
+import sys
 import json
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
@@ -14,21 +13,12 @@ from dotenv import load_dotenv
 # -------------------------------------------------------------------------
 
 load_dotenv()
-api_key = os.getenv("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
 
-DEFAULT_MODEL = os.getenv("GEMINI_ROBOTICS_MODEL", "gemini-robotics-er-2")
-FALLBACK_MODELS = [
-    "gemini-robotics-er-2",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash"
-]
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from gemini_client import DEFAULT_MODEL, EXAMPLE_BANNER, generate, has_api_key
 
-if api_key:
-    client = genai.Client(api_key=api_key)
-    print("[INFO] Gemini API Key loaded.")
-else:
-    client = None
-    print("[INFO] GEMINI_API_KEY not configured. Running in simulation mode.")
+if not has_api_key():
+    print("[INFO] GEMINI_API_KEY not set. Only hand-written example output will be shown.")
 
 class RobotAgentSpec(BaseModel):
     agent_id: str
@@ -59,36 +49,23 @@ def coordinate_robot_fleet(mission_goal: str, fleet_specs: List[RobotAgentSpec],
     
     fleet_json = json.dumps([agent.model_dump() for agent in fleet_specs], indent=2)
     
-    if client:
-        try:
-            prompt = f"""
-            You are the Fleet Orchestration Brain for a heterogeneous robotics cell.
-            Available Robots:
-            {fleet_json}
-            
-            Mission Goal: "{mission_goal}"
-            
-            Synthesize a synchronized, collision-free multi-agent execution schedule.
-            Enforce spatial synchronization barriers for all handover and collaborative operations.
-            """
+    if has_api_key():
+        prompt = f"""
+        You are the Fleet Orchestration Brain for a heterogeneous robotics cell.
+        Available Robots:
+        {fleet_json}
 
-            response = client.models.generate_content(
-                model=model_name,
-                contents=[prompt],
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=MultiRobotMissionPlan,
-                    temperature=0.1,
-                    thinking_config=types.ThinkingConfig(thinking_budget=2048)
-                )
-            )
-            plan = MultiRobotMissionPlan.model_validate_json(response.text)
-            print_fleet_plan(plan)
-            return plan
-        except Exception as e:
-            print(f"[WARN] Live API call failed: {e}. Executing simulated fleet plan...")
+        Mission Goal: "{mission_goal}"
 
-    plan = generate_simulated_fleet_plan(mission_goal, fleet_specs)
+        Synthesize a synchronized, collision-free multi-agent execution schedule.
+        Enforce spatial synchronization barriers for all handover and collaborative operations.
+        """
+        text = generate([prompt], model=model_name, temperature=0.1,
+                        response_mime_type="application/json", response_json_schema=MultiRobotMissionPlan.model_json_schema())
+        plan = MultiRobotMissionPlan.model_validate_json(text)
+    else:
+        print("\n" + EXAMPLE_BANNER)
+        plan = generate_simulated_fleet_plan(mission_goal, fleet_specs)
     print_fleet_plan(plan)
     return plan
 

@@ -32,7 +32,7 @@ except ImportError:
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-API_KEY = os.getenv("GEMINI_API_KEY")
+from gemini_client import DEFAULT_MODEL, EXAMPLE_BANNER, generate, has_api_key
 
 class KinematicAction(BaseModel):
     step_idx: int
@@ -48,37 +48,24 @@ class WholeBodyPlan(BaseModel):
     crouch_required: bool
     actions: List[KinematicAction]
 
-def run_planning_recipe(goal: str = "Retrieve heavy component from lower shelf and place on workstation", model_name: str = "gemini-robotics-er-2"):
+def run_planning_recipe(goal: str = "Retrieve heavy component from lower shelf and place on workstation", model_name: str = DEFAULT_MODEL):
     print("=" * 60)
     print("Recipe 2: Whole-Body Kinematic Planning")
     print(f"Target Model: {model_name}")
     print(f"Mission Goal: {goal}")
     print("=" * 60)
 
-    if API_KEY:
-        try:
-            from google import genai
-            from google.genai import types
-            client = genai.Client(api_key=API_KEY)
-            prompt = f"""
-            You are the Whole-Body Embodied Reasoning brain for a bipedal humanoid manipulator.
-            Mission: '{goal}'
-            Generate a Pydantic-compliant structured execution plan with stance selection and safety barriers.
-            """
-            response = client.models.generate_content(
-                model=model_name,
-                contents=[prompt],
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=WholeBodyPlan,
-                    temperature=0.1
-                )
-            )
-            print("\n[LIVE STRUCTURED PLAN]")
-            print(response.text)
-            return response.text
-        except Exception as e:
-            print(f"[WARN] Live API request failed ({e}). Running simulated recipe...")
+    if has_api_key():
+        prompt = f"""
+        You are the Whole-Body Embodied Reasoning brain for a bipedal humanoid manipulator.
+        Mission: '{goal}'
+        Generate a structured execution plan with stance selection and safety barriers.
+        """
+        text = generate([prompt], model=model_name, temperature=0.1,
+                        response_mime_type="application/json", response_json_schema=WholeBodyPlan.model_json_schema())
+        print("\n[LIVE STRUCTURED PLAN]")
+        print(text)
+        return text
 
     sim_plan = WholeBodyPlan(
         mission_name="Low-Shelf Heavy Component Extraction",
@@ -109,7 +96,7 @@ def run_planning_recipe(goal: str = "Retrieve heavy component from lower shelf a
             )
         ]
     )
-    print("\n[GROUNDED RECIPE OUTPUT]")
+    print("\n" + EXAMPLE_BANNER)
     try:
         output_str = sim_plan.model_dump_json(indent=2)
     except AttributeError:
@@ -120,6 +107,6 @@ def run_planning_recipe(goal: str = "Retrieve heavy component from lower shelf a
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Recipe 2: Kinematic Planning")
     parser.add_argument("--goal", default="Retrieve heavy component from lower shelf and place on workstation", help="Mission goal")
-    parser.add_argument("--model", default="gemini-robotics-er-2", help="Model ID")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="Model ID")
     args = parser.parse_args()
     run_planning_recipe(args.goal, args.model)

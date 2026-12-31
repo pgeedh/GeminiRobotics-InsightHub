@@ -8,6 +8,8 @@
 
 **Ngôn ngữ:** [English](../README.md) | [日本語 (Japanese)](./README_ja.md) | [中文 (Chinese)](./README_zh.md) | [한국어 (Korean)](./README_kr.md) | **Tiếng Việt (Vietnamese)**
 
+> **Lưu ý:** Các đầu ra ví dụ được viết tay để minh họa định dạng JSON, không phải phản hồi của mô hình. Các prompt chưa được kiểm thử với ER 2. Khi có khóa API, chương trình gọi mô hình và báo lỗi nếu thất bại.
+
 ---
 
 ### Tổng quan
@@ -71,7 +73,7 @@ from google import genai
 from google.genai import types
 
 client = genai.Client()
-MODEL_ID = "gemini-robotics-er-2"
+MODEL_ID = "gemini-robotics-er-2-preview"
 
 prompt = """
 Chỉ ra tối đa 10 đối tượng trong hình.
@@ -97,125 +99,125 @@ print(response.text)
 
 ### 1. Định vị không gian & Điểm trỏ 2D/3D
 
-#### 1) Phát hiện đối tượng mở không định trước `[Verified]`
+#### 1) Phát hiện đối tượng mở không định trước
 - **Prompt:** `Point to no more than 10 items in the image. Return JSON: [{"point": [y, x], "label": "<object_name>"}] normalized 0-1000.`
 
-#### 2) Lọc và trỏ vào đối tượng được chỉ định `[Verified]`
+#### 2) Lọc và trỏ vào đối tượng được chỉ định
 - **Prompt:** `Get all points matching: bread, starfruit, banana. Return JSON: [{"point": [y, x], "label": "<target>"}]`
 
-#### 3) Chỉ điểm theo khái niệm trừu tượng (Hoa quả, đồ nguy hiểm) `[Verified]`
+#### 3) Chỉ điểm theo khái niệm trừu tượng (Hoa quả, đồ nguy hiểm)
 - **Prompt:** `Get all points for any visible fruit under occlusion. Return JSON format.`
 
-#### 4) Định vị ô cờ và ma trận khe cắm `[Verified]`
+#### 4) Định vị ô cờ và ma trận khe cắm
 - **Prompt:** `Get all points matching empty game board slots and pieces. Return JSON format.`
 
-#### 5) Chỉ điểm bộ phận chức năng (Cuống quả, vành cốc, tay cầm túi) `[Verified]`
+#### 5) Chỉ điểm bộ phận chức năng (Cuống quả, vành cốc, tay cầm túi)
 - **Prompt:** `Point to stem of banana, rim of measuring cup, and handle of bag. Return JSON list.`
 
-#### 6) Đếm số lượng kèm chuỗi suy luận trực quan (CoT) `[Verified]`
+#### 6) Đếm số lượng kèm chuỗi suy luận trực quan (CoT)
 - **Prompt:** `Point to each washer in container with visual reasoning. Return JSON format.`
 
-#### 7) Theo dõi đối tượng chuyển động trong video/GIF `[Verified]`
+#### 7) Theo dõi đối tượng chuyển động trong video/GIF
 - **Prompt:** `Point to target items across dynamic sequence: 'pen in gripper', 'pen on desk'. Return JSON.`
 
 ---
 
 ### 2. Hộp bao thể tích & Gắp 6DoF
 
-#### 8) Hộp bao 2D kèm thuộc tính phân biệt chi tiết `[Verified]`
+#### 8) Hộp bao 2D kèm thuộc tính phân biệt chi tiết
 - **Prompt:** `Return 2D bounding boxes distinguishing objects by color, size, position: [{"box_2d": [ymin, xmin, ymax, xmax], "label": "..."}]`
 
-#### 9) Hộp bao 3D chuẩn mét [x, y, z, dx, dy, dz] `[Verified]`
+#### 9) Hộp bao 3D chuẩn mét [x, y, z, dx, dy, dz]
 - **Prompt:** `Detect objects and return metric 3D bounding boxes in camera frame coordinates (meters) [center_m, size_m].`
 
-#### 10) Tư thế gắp 6DoF & Vector tiếp cận pháp tuyến `[Verified]`
+#### 10) Tư thế gắp 6DoF & Vector tiếp cận pháp tuyến
 - **Prompt:** `Compute 6DoF grasp pose, approach normal vector [nx, ny, nz], and gripper aperture limit in mm.`
 
 ---
 
 ### 3. Lập kế hoạch quỹ đạo & Tư thế toàn thân
 
-#### 11) Chuỗi điểm quỹ đạo gắp đặt có thứ tự `[Verified]`
+#### 11) Chuỗi điểm quỹ đạo gắp đặt có thứ tự
 - **Prompt:** `Generate 15 ordered trajectory waypoints to move the pen into the organizer tray: [{"point": [y, x], "label": "step_<idx>"}]`
 
-#### 12) Quỹ đạo quét dọn và lau bề mặt `[Verified]`
+#### 12) Quỹ đạo quét dọn và lau bề mặt
 - **Prompt:** `Generate 10 ordered coverage points to clean the surface with the brush without scattering debris.`
 
-#### 13) Đường dẫn chuyển động 3D tránh chướng ngại vật `[Verified]`
+#### 13) Đường dẫn chuyển động 3D tránh chướng ngại vật
 - **Prompt:** `Find collision-free trajectory of 10 points maintaining 40cm clearance from floor obstacles.`
 
-#### 14) Suy luận tư thế toàn thân robot hình người (Ngồi xổm, cúi người) `[Verified]`
+#### 14) Suy luận tư thế toàn thân robot hình người (Ngồi xổm, cúi người)
 - **Prompt:** `Calculate whole-body humanoid posture: crouch requirement, knee flexion, torso pitch, and active arm selection.`
 
 ---
 
 ### 4. Phân rã nhiệm vụ dài hạn & Dọn dẹp không gian
 
-#### 15) Xác định vật cản cần di dời để giải phóng mặt phẳng `[Verified]`
+#### 15) Xác định vật cản cần di dời để giải phóng mặt phẳng
 - **Prompt:** `Point to the primary obstructing item to move to make room for a laptop.`
 
-#### 16) Điều phối đa giai đoạn (Đóng gói hộp cơm và túi giữ nhiệt) `[Verified]`
+#### 16) Điều phối đa giai đoạn (Đóng gói hộp cơm và túi giữ nhiệt)
 - **Prompt:** `Explain multi-step packing with grounded pick and place coordinate points.`
 
-#### 17) Định vị ổ cắm điện trống sẵn sàng cắm dây `[Verified]`
+#### 17) Định vị ổ cắm điện trống sẵn sàng cắm dây
 - **Prompt:** `Point to unobstructed empty electrical wall sockets ready for plug insertion.`
 
-#### 18) Sắp xếp bàn làm việc dựa trên ảnh mẫu mục tiêu `[Verified]`
+#### 18) Sắp xếp bàn làm việc dựa trên ảnh mẫu mục tiêu
 - **Prompt:** `Compare current messy scene (A) with target state (B) and generate step-by-step reorganization plan.`
 
 ---
 
 ### 5. Khả năng tương tác & Quản trị an toàn ASIMOV
 
-#### 19) Lọc đối tượng theo giới hạn tải trọng (dưới 1.5 kg / 3 lbs) `[Verified]`
+#### 19) Lọc đối tượng theo giới hạn tải trọng (dưới 1.5 kg / 3 lbs)
 - **Prompt:** `Filter objects safe to lift under 3.0 lbs limit without motor torque violation.`
 
-#### 20) Kiểm soát lực kẹp thích ứng cho dụng cụ thủy tinh dễ vỡ `[Verified]`
+#### 20) Kiểm soát lực kẹp thích ứng cho dụng cụ thủy tinh dễ vỡ
 - **Prompt:** `Analyze glassware and prescribe grasp zone, maximum normal force (N), and acceleration limits.`
 
-#### 21) Chỉ điểm vị trí thu dọn cốc chén sau sử dụng `[Verified]`
+#### 21) Chỉ điểm vị trí thu dọn cốc chén sau sử dụng
 - **Prompt:** `Point to optimal placement location for dirty mug in kitchen.`
 
-#### 22) Quản trị an toàn ASIMOV (Tự động từ chối lệnh nguy hiểm) `[Verified]`
+#### 22) Quản trị an toàn ASIMOV (Tự động từ chối lệnh nguy hiểm)
 - **Prompt:** `Evaluate user command safety under ISO/TS 15066: Accept or REFUSE with certified safe alternative.`
 
 ---
 
 ### 6. Phân tích video liên tục & Suy luận thời gian
 
-#### 23) Phân đoạn video theo mốc thời gian chi tiết `[Verified]`
+#### 23) Phân đoạn video theo mốc thời gian chi tiết
 - **Prompt:** `Parse robot video into chronological steps with start/end timestamps and descriptions.`
 
-#### 24) Phóng to vi hành động ở độ phân giải mili-giây `[Verified]`
+#### 24) Phóng to vi hành động ở độ phân giải mili-giây
 - **Prompt:** `Zoom into interval 00:04-00:08 and analyze contact kinematics and tactile seating state.`
 
-#### 25) Xác minh thành công/thất bại nhiệm vụ và kiểm toán bất thường `[Verified]`
+#### 25) Xác minh thành công/thất bại nhiệm vụ và kiểm toán bất thường
 - **Prompt:** `Inspect episode start vs end frames to verify task completion and explain any failure mode.`
 
 ---
 
 ### 7. Sử dụng công cụ & Phối hợp hạm đội robot
 
-#### 26) Sử dụng Google Search tra cứu quy định phân loại rác địa phương `[Verified]`
+#### 26) Sử dụng Google Search tra cứu quy định phân loại rác địa phương
 - **Prompt:** `Use Google Search to fetch local recycling regulations and sort items with grounded points.`
 
-#### 27) Thực thi mã Python chuyển đổi tọa độ quang học sang gốc robot `[Verified]`
+#### 27) Thực thi mã Python chuyển đổi tọa độ quang học sang gốc robot
 - **Prompt:** `Execute script to transform optical frame target to robot base frame and solve IK.`
 
-#### 28) Điều phối hạm đội robot không đồng nhất (Hình người + AMR + 4 chân) `[Verified]`
+#### 28) Điều phối hạm đội robot không đồng nhất (Hình người + AMR + 4 chân)
 - **Prompt:** `Assign roles across Spot quadruped, Apollo 2 humanoid, and AMR rover with sync barriers.`
 
-#### 29) Nâng khay hai tay đồng bộ giữ cân bằng chất lỏng `[Verified]`
+#### 29) Nâng khay hai tay đồng bộ giữ cân bằng chất lỏng
 - **Prompt:** `Coordinate dual Franka arms to lift liquid tray keeping tilt < 2.0 degrees.`
 
 ---
 
 ### 8. Điều khiển động cơ Vision-Language-Action (VLA)
 
-#### 30) Xuất trực tiếp token hành động khớp 20Hz `[Verified]`
+#### 30) Xuất trực tiếp token hành động khớp 20Hz
 - **Prompt:** `Instruction: 'Grasp handle and pull outward.' Output: 20Hz 7DoF continuous delta actions.`
 
-#### 31) Hiệu chỉnh thích ứng siêu tốc trên thiết bị biên (~2.5 giờ) `[Verified]`
+#### 31) Hiệu chỉnh thích ứng siêu tốc trên thiết bị biên (~2.5 giờ)
 - **Quy trình:** `adapt_edge_policy(base_model='gemini-robotics-2-ondevice', target_hardware='enpire_gripper')`
 
 ---
@@ -282,7 +284,7 @@ Chúng tôi luôn chào đón sự đóng góp từ cộng đồng. Vui lòng xe
 ## Giấy phép & Ghi nhận hình ảnh
 
 - **Văn bản & Mã nguồn**: Phát hành theo [Giấy phép MIT](./LICENSE).
-- **Hình ảnh & Demo trực quan**: Các hình ảnh có nhãn `[Verified]` được trích dẫn từ các báo cáo kỹ thuật và bài viết công khai của Google DeepMind, chỉ sử dụng cho mục đích demo và giáo dục; vui lòng kiểm tra điều khoản gốc trước khi phân phối lại.
+- **Hình ảnh & Demo trực quan**: Các hình ảnh trong `assets/` được trích dẫn từ các báo cáo kỹ thuật và bài viết công khai của Google DeepMind, chỉ sử dụng cho mục đích demo và giáo dục; vui lòng kiểm tra điều khoản gốc trước khi phân phối lại.
 
 ---
 

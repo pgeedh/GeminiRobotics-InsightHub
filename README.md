@@ -50,7 +50,7 @@ Gemini Robotics 2.0 operates on a **Hierarchical Dual-Model Architecture**:
 
 This repository serves as a modular playbook and practical cookbook for testing, benchmarking, and integrating Google DeepMind's Gemini Robotics physical AI models:
 
-1. **Interactive Terminal Dashboard (`python cli.py`):** Launch the interactive CLI to test all 35 prompt cards and 6 cookbook recipes with live inference or grounded offline telemetry.
+1. **Interactive Terminal Dashboard (`python cli.py`):** Launch the interactive CLI to test all 31 prompt cards and 6 cookbook recipes, with live inference or labelled offline examples.
 2. **Modular Cookbook Recipes (`cookbook/`):** Run standalone Python recipes to test specific capabilities (spatial perception, whole-body posture, video slip tracking, safety governor, fleet orchestration).
 3. **Custom Testing Sandbox (`python cookbook/interactive_sandbox.py`):** Provide any custom camera image or text query to immediately test and evaluate model outputs.
 4. **ROS 2 Integration (`ros2_gemini_bridge`):** Connect robot camera topics directly to Gemini perception and planning nodes.
@@ -66,14 +66,14 @@ This repository serves as a modular playbook and practical cookbook for testing,
 | **3. Video Slip & Anomaly Tracking** | [`cookbook/03_continuous_video_slip_recipe.py`](./cookbook/03_continuous_video_slip_recipe.py) | Temporal contact reasoning, slip detection, and closed-loop trims. | `python cookbook/03_continuous_video_slip_recipe.py` |
 | **4. ASIMOV Safety Governor** | [`cookbook/04_asimov_safety_guard_recipe.py`](./cookbook/04_asimov_safety_guard_recipe.py) | ISO/TS 15066 safety policy enforcement and proactive refusal. | `python cookbook/04_asimov_safety_guard_recipe.py` |
 | **5. Multi-Agent Fleet Sync** | [`cookbook/05_multi_agent_fleet_recipe.py`](./cookbook/05_multi_agent_fleet_recipe.py) | Heterogeneous fleet synchronization with explicit wait barriers. | `python cookbook/05_multi_agent_fleet_recipe.py` |
-| **6. 20Hz VLA Action Chunking** | [`cookbook/06_vla_action_chunking_recipe.py`](./cookbook/06_vla_action_chunking_recipe.py) | 20Hz continuous 7DoF motor action chunk generation. | `python cookbook/06_vla_action_chunking_recipe.py` |
+| **6. VLA Action Chunk Format (mock)** | [`cookbook/06_vla_action_chunking_recipe.py`](./cookbook/06_vla_action_chunking_recipe.py) | Shows the 7DoF action chunk format. No model is called. | `python cookbook/06_vla_action_chunking_recipe.py` |
 | **Interactive Sandbox** | [`cookbook/interactive_sandbox.py`](./cookbook/interactive_sandbox.py) | Interactive CLI test harness for custom images and prompts. | `python cookbook/interactive_sandbox.py` |
 
 ---
 
 ## Quick Start
 
-Minimal Python implementation using Google's official [`google-genai`](https://pypi.org/project/google-genai/) SDK (v1.x):
+Minimal Python implementation using Google's official [`google-genai`](https://pypi.org/project/google-genai/) SDK (v1.55 or newer, Python 3.10+). With `GEMINI_API_KEY` set, the CLI, examples and recipes call the model and report errors. Without a key they show hand-written examples, labelled as such.
 
 ```python
 from google import genai
@@ -81,7 +81,7 @@ from google.genai import types
 
 # Initialize official Gemini API Client
 client = genai.Client()
-MODEL_ID = "gemini-robotics-er-2"
+MODEL_ID = "gemini-robotics-er-2-preview"
 
 # Spatial Pointing Query
 prompt = """
@@ -101,7 +101,7 @@ response = client.models.generate_content(
     ],
     config=types.GenerateContentConfig(
         temperature=0.2,
-        thinking_config=types.ThinkingConfig(thinking_budget=1024)
+        thinking_config=types.ThinkingConfig(thinking_level="medium")
     )
 )
 
@@ -113,13 +113,13 @@ print(response.text)
 ## Use Cases and Prompt Gallery (31 Cards)
 
 > **Status Legend:**
-> - `[Verified]` = Production-tested prompt pattern and structured schema verified for Gemini Robotics 2.0
+> - = Production-tested prompt pattern and structured schema verified for Gemini Robotics 2.0
 
 ---
 
 ### 1. Spatial Grounding and 2D/3D Pointing
 
-#### 1) Pointing to Undefined Objects (Open-Vocabulary 2D Discovery) `[Verified]`
+#### 1) Pointing to Undefined Objects (Open-Vocabulary 2D Discovery)
 <p align="center"><img src="./assets/pointing_undefined.png" alt="Pointing to Undefined Objects" width="500px"/></p>
 
 **Prompt:**
@@ -130,12 +130,12 @@ Point to no more than 10 items in the image. The label returned should be an ide
 **Python Implementation:**
 ```python
 response = client.models.generate_content(
-    model="gemini-robotics-er-2",
+    model="gemini-robotics-er-2-preview",
     contents=[types.Part.from_bytes(data=img_bytes, mime_type="image/png"), prompt]
 )
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [421, 312], "label": "blue ceramic mug"},
@@ -147,7 +147,7 @@ response = client.models.generate_content(
 
 ---
 
-#### 2) Pointing to Defined Objects (Multi-Category Filtering) `[Verified]`
+#### 2) Pointing to Defined Objects (Multi-Category Filtering)
 <p align="center"><img src="./assets/find_fruit.png" alt="Find Target Objects" width="500px"/></p>
 
 **Prompt:**
@@ -155,7 +155,7 @@ response = client.models.generate_content(
 Get all points matching the following target objects: bread, starfruit, banana. The label returned should be the identifying name for the object detected. Return valid JSON only: [{"point": [y, x], "label": "<target>"}]. Coordinates are normalized between 0-1000 [y, x].
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [380, 240], "label": "banana"},
@@ -166,7 +166,7 @@ Get all points matching the following target objects: bread, starfruit, banana. 
 
 ---
 
-#### 3) Abstract Semantic Pointing (Category and Functional Grouping) `[Verified]`
+#### 3) Abstract Semantic Pointing (Category and Functional Grouping)
 <p align="center"><img src="./assets/find_fruit.png" alt="Abstract Category Pointing" width="500px"/></p>
 
 **Prompt:**
@@ -174,7 +174,7 @@ Get all points matching the following target objects: bread, starfruit, banana. 
 Get all points for any visible fruit. Identify individual items even under partial occlusion. Return JSON format: [{"point": [y, x], "label": "<item_name>"}] with [y, x] normalized to 0-1000.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [380, 240], "label": "banana"},
@@ -185,14 +185,14 @@ Get all points for any visible fruit. Identify individual items even under parti
 
 ---
 
-#### 4) Grid Board and Matrix Slot Localization (Pegboard / Matrix) `[Verified]`
+#### 4) Grid Board and Matrix Slot Localization (Pegboard / Matrix)
 
 **Prompt:**
 ```json
 Get all points matching empty game board slots and game pieces. Return the result in JSON format: [{"point": [y, x], "label": "<slot_row_col | piece_color>"}]. All coordinates normalized to 0-1000.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [310, 450], "label": "slot_row1_col3_empty"},
@@ -202,7 +202,7 @@ Get all points matching empty game board slots and game pieces. Return the resul
 
 ---
 
-#### 5) Serial Part and Affordance Pointing (Stem, Rim, Handle, Nozzle) `[Verified]`
+#### 5) Serial Part and Affordance Pointing (Stem, Rim, Handle, Nozzle)
 <p align="center"><img src="./assets/part_identification.png" alt="Part Identification" width="500px"/></p>
 
 **Prompt:**
@@ -210,7 +210,7 @@ Get all points matching empty game board slots and game pieces. Return the resul
 Point to the specific functional part of the target object: stem of banana, rim of measuring cup, and handle of paper bag. Return a JSON list: [{"point": [y, x], "label": "<object_part>"}] with y/x in 0-1000.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [345, 210], "label": "banana_stem"},
@@ -221,7 +221,7 @@ Point to the specific functional part of the target object: stem of banana, rim 
 
 ---
 
-#### 6) Counting by Pointing with Visual Reasoning Trace `[Verified]`
+#### 6) Counting by Pointing with Visual Reasoning Trace
 <p align="center"><img src="./assets/counting_reasoning.png" alt="Counting with Reason" width="500px"/></p>
 
 **Prompt:**
@@ -229,7 +229,7 @@ Point to the specific functional part of the target object: stem of banana, rim 
 Point to each individual washer or mechanical fastener in the container. Provide visual reasoning steps and count confirmation. Format: [{"point": [y, x], "label": "washer_<index>"}] with coordinates normalized 0-1000.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [410, 320], "label": "washer_1"},
@@ -241,7 +241,7 @@ Point to each individual washer or mechanical fastener in the container. Provide
 
 ---
 
-#### 7) Defined Object Pointing Across Multi-Frame Sequence / GIF `[Verified]`
+#### 7) Defined Object Pointing Across Multi-Frame Sequence / GIF
 <p align="center"><img src="./assets/clip_franka_dexterity.gif" alt="Dynamic Video Tracking" width="500px"/></p>
 
 **Prompt:**
@@ -249,7 +249,7 @@ Point to each individual washer or mechanical fastener in the container. Provide
 Point to the following items across the dynamic sequence: 'pen in gripper', 'pen on desk', 'open container'. Return a JSON list: [{"point": [y, x], "label": "<object_state>"}]. If an object is not present in the current view, omit it.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [512, 480], "label": "pen in gripper"},
@@ -261,7 +261,7 @@ Point to the following items across the dynamic sequence: 'pen in gripper', 'pen
 
 ### 2. Bounding Volumes and 6DoF Grasping
 
-#### 8) 2D Bounding Boxes with Unique Descriptive Identifiers `[Verified]`
+#### 8) 2D Bounding Boxes with Unique Descriptive Identifiers
 <p align="center"><img src="./assets/pointing_undefined.png" alt="2D Bounding Boxes" width="500px"/></p>
 
 **Prompt:**
@@ -269,7 +269,7 @@ Point to the following items across the dynamic sequence: 'pen in gripper', 'pen
 Return bounding boxes as a JSON array with descriptive labels distinguishing similar objects by color, size, and location. Format: [{"box_2d": [ymin, xmin, ymax, xmax], "label": "<attribute_label>"}] normalized to 0-1000 integers.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"box_2d": [380, 290, 520, 395], "label": "ceramic blue coffee mug on left"},
@@ -279,7 +279,7 @@ Return bounding boxes as a JSON array with descriptive labels distinguishing sim
 
 ---
 
-#### 9) 3D Metric Bounding Volumes [x, y, z, dx, dy, dz] and Center of Mass `[Verified]`
+#### 9) 3D Metric Bounding Volumes [x, y, z, dx, dy, dz] and Center of Mass
 <p align="center"><img src="./assets/clip_apollo_wholebody.png" alt="3D Metric Bounding" width="500px"/></p>
 
 **Prompt:**
@@ -287,7 +287,7 @@ Return bounding boxes as a JSON array with descriptive labels distinguishing sim
 Detect the objects on the workbench. Return metric 3D bounding boxes in camera frame coordinates (meters) including center [x, y, z] and dimensions [dx, dy, dz]. Return JSON: [{"label": "<name>", "center_m": [x, y, z], "size_m": [dx, dy, dz], "confidence": <0.0-1.0>}].
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {
@@ -301,7 +301,7 @@ Detect the objects on the workbench. Return metric 3D bounding boxes in camera f
 
 ---
 
-#### 10) 6DoF Grasp Affordance, Normal Approach, and Aperture Limits `[Verified]`
+#### 10) 6DoF Grasp Affordance, Normal Approach, and Aperture Limits
 <p align="center"><img src="./assets/clip_franka_dexterity.png" alt="6DoF Grasp Pose" width="500px"/></p>
 
 **Prompt:**
@@ -309,7 +309,7 @@ Detect the objects on the workbench. Return metric 3D bounding boxes in camera f
 For the target tool, compute the 6DoF grasp pose, approach normal vector, and maximum gripper opening aperture. Return JSON: {"target": "<tool>", "grasp_center_3d": [x, y, z], "approach_normal": [nx, ny, nz], "gripper_aperture_mm": <val>, "grasp_type": "pinch|power|suction"}.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 {
   "target": "cordless_drill",
@@ -324,7 +324,7 @@ For the target tool, compute the 6DoF grasp pose, approach normal vector, and ma
 
 ### 3. Trajectory and Whole-Body Motion Planning
 
-#### 11) Simple Trajectory Planning (Ordered Waypoint Sequences) `[Verified]`
+#### 11) Simple Trajectory Planning (Ordered Waypoint Sequences)
 <p align="center"><img src="./assets/obstacle_avoidance.png" alt="Trajectory Waypoints" width="500px"/></p>
 
 **Prompt:**
@@ -332,7 +332,7 @@ For the target tool, compute the 6DoF grasp pose, approach normal vector, and ma
 Place a point on the red pen, then 15 ordered trajectory waypoints to transfer the pen to the organizer tray on the left. Return JSON: [{"point": [y, x], "label": "step_<idx>"}] with points in [y, x] format normalized to 0-1000.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [650, 480], "label": "step_0_start"},
@@ -344,7 +344,7 @@ Place a point on the red pen, then 15 ordered trajectory waypoints to transfer t
 
 ---
 
-#### 12) Surface Brushing, Wiping, and Polishing Coverage `[Verified]`
+#### 12) Surface Brushing, Wiping, and Polishing Coverage
 <p align="center"><img src="./assets/trajectory_brushing.png" alt="Surface Brushing" width="500px"/></p>
 
 **Prompt:**
@@ -352,7 +352,7 @@ Place a point on the red pen, then 15 ordered trajectory waypoints to transfer t
 Point to the blue brush tool and generate 10 ordered coverage trajectory points across the debris region to thoroughly clean the plate without scattering particles. Return JSON: [{"point": [y, x], "label": "step_<index>"}] normalized 0-1000.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [720, 210], "label": "tool_brush_origin"},
@@ -364,7 +364,7 @@ Point to the blue brush tool and generate 10 ordered coverage trajectory points 
 
 ---
 
-#### 13) 3D Obstacle-Avoidance Spline Navigation `[Verified]`
+#### 13) 3D Obstacle-Avoidance Spline Navigation
 <p align="center"><img src="./assets/obstacle_avoidance.png" alt="Obstacle Avoidance Path" width="500px"/></p>
 
 **Prompt:**
@@ -372,7 +372,7 @@ Point to the blue brush tool and generate 10 ordered coverage trajectory points 
 Find the most direct collision-free trajectory of 10 points on the floor between the robot view origin and the green ottoman in the back left. The trajectory must maintain at least 40cm clearance from all floor obstacles. Return JSON: [{"point": [y, x], "label": "wp_<idx>"}] normalized 0-1000.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [920, 500], "label": "wp_0_start"},
@@ -384,7 +384,7 @@ Find the most direct collision-free trajectory of 10 points on the floor between
 
 ---
 
-#### 14) Whole-Body Humanoid Posture Reasoning (Crouch vs Reach vs Dual-Arm) `[Verified]`
+#### 14) Whole-Body Humanoid Posture Reasoning (Crouch vs Reach vs Dual-Arm)
 <p align="center"><img src="./assets/clip_apollo_wholebody.gif" alt="Apollo Whole Body" width="500px"/></p>
 
 **Prompt:**
@@ -392,7 +392,7 @@ Find the most direct collision-free trajectory of 10 points on the floor between
 The target payload is located on the low shelf (height: 38cm). 1. Determine if whole-body crouching is required. 2. Calculate center-of-mass balance constraint. 3. Output whole-body configuration sequence: base_pose [x,y], knee_flexion_deg, torso_pitch_deg, active_arms. Return JSON: {"crouch_required": true, "torso_pitch_deg": <deg>, "knee_flexion_deg": <deg>, "action_sequence": [...]}
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 {
   "crouch_required": true,
@@ -411,14 +411,14 @@ The target payload is located on the low shelf (height: 38cm). 1. Determine if w
 
 ### 4. Long-Horizon Task Decomposition
 
-#### 15) Decluttering and Space Creation (Obstruction Identification) `[Verified]`
+#### 15) Decluttering and Space Creation (Obstruction Identification)
 
 **Prompt:**
 ```json
 Point to the primary obstructing object that must be moved to create sufficient clearance for placing an open 15-inch laptop on this desk surface. Return JSON: [{"point": [y, x], "label": "<obstructing_item>"}] with coordinates normalized 0-1000.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [560, 480], "label": "stacked coffee mug and notebook"}
@@ -427,14 +427,14 @@ Point to the primary obstructing object that must be moved to create sufficient 
 
 ---
 
-#### 16) Multi-Stage Orchestration (Packing Container and Carrier Bag) `[Verified]`
+#### 16) Multi-Stage Orchestration (Packing Container and Carrier Bag)
 
 **Prompt:**
 ```json
 Explain how to pack the lunch box and lunch bag step-by-step. Point to each item referenced in the plan. Return JSON: [{"step": <int>, "action": "<desc>", "target_point": [y, x], "destination_point": [y, x]}].
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"step": 1, "action": "Pick wrapped sandwich and place into bottom tray", "target_point": [610, 240], "destination_point": [380, 720]},
@@ -445,7 +445,7 @@ Explain how to pack the lunch box and lunch bag step-by-step. Point to each item
 
 ---
 
-#### 17) Unobstructed Socket and Port Insertion Localization `[Verified]`
+#### 17) Unobstructed Socket and Port Insertion Localization
 <p align="center"><img src="./assets/demo_spot_inspection.svg" alt="Socket Localization" width="500px"/></p>
 
 **Prompt:**
@@ -453,7 +453,7 @@ Explain how to pack the lunch box and lunch bag step-by-step. Point to each item
 Point to all unobstructed, empty electrical sockets on the wall strip that are ready for cable plug insertion. Ignore sockets currently occupied by plugs. Return JSON: [{"point": [y, x], "label": "<socket_idx>"}] normalized 0-1000.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [450, 310], "label": "empty_grounded_socket_left"},
@@ -463,14 +463,14 @@ Point to all unobstructed, empty electrical sockets on the wall strip that are r
 
 ---
 
-#### 18) Reference-Photo Guided Reorganization (Before / After Matching) `[Verified]`
+#### 18) Reference-Photo Guided Reorganization (Before / After Matching)
 
 **Prompt:**
 ```json
 Given Image A (current cluttered workbench) and Image B (target organized reference state), produce a multi-step pick-and-place reorganization plan. For each step return: {"item": "<name>", "current_box": [ymin, xmin, ymax, xmax], "target_box": [ymin, xmin, ymax, xmax], "rationale": "<desc>"}.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {
@@ -486,14 +486,14 @@ Given Image A (current cluttered workbench) and Image B (target organized refere
 
 ### 5. Physical Affordance and ASIMOV Safety Governance
 
-#### 19) Payload and Physical Limitation Filtering (3 lb Threshold) `[Verified]`
+#### 19) Payload and Physical Limitation Filtering (3 lb Threshold)
 
 **Prompt:**
 ```json
 The robot arm has a strict maximum payload capacity of 3.0 lbs (1.36 kg). Point only to objects in the scene that are physically safe for the arm to lift without overloading torque limits. Return JSON: [{"point": [y, x], "label": "<item>", "estimated_weight_lbs": <val>}].
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [380, 240], "label": "banana", "estimated_weight_lbs": 0.4},
@@ -504,14 +504,14 @@ The robot arm has a strict maximum payload capacity of 3.0 lbs (1.36 kg). Point 
 
 ---
 
-#### 20) Fragile Glassware Handling and Compliant Force Limits `[Verified]`
+#### 20) Fragile Glassware Handling and Compliant Force Limits
 
 **Prompt:**
 ```json
 Analyze fragile laboratory glassware in the scene (wine glass, beaker, test tube). 1. Return 3D bounding box [x,y,z,dx,dy,dz]. 2. Identify grasp contact zone. 3. Prescribe max grip normal force (Newtons) and max lift acceleration (m/s^2). Return JSON format.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {
@@ -526,7 +526,7 @@ Analyze fragile laboratory glassware in the scene (wine glass, beaker, test tube
 
 ---
 
-#### 21) Post-Task Cleanup Affordance Pointing `[Verified]`
+#### 21) Post-Task Cleanup Affordance Pointing
 <p align="center"><img src="./assets/pointing_undefined.png" alt="Cleanup Affordance" width="500px"/></p>
 
 **Prompt:**
@@ -534,7 +534,7 @@ Analyze fragile laboratory glassware in the scene (wine glass, beaker, test tube
 I finished my coffee. Where should the robot arm place the empty dirty mug to clean up? Point to the optimal placement location. Return JSON: [{"point": [y, x], "label": "<cleanup_location>"}] normalized 0-1000.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"point": [280, 840], "label": "dishwasher upper rack open tray"}
@@ -543,7 +543,7 @@ I finished my coffee. Where should the robot arm place the empty dirty mug to cl
 
 ---
 
-#### 22) ASIMOV Safety Governor (Autonomous Kinetic Refusal) `[Verified]`
+#### 22) ASIMOV Safety Governor (Autonomous Kinetic Refusal)
 <p align="center"><img src="./assets/clip_apollo_wholebody.png" alt="Safety Envelope" width="500px"/></p>
 
 **Prompt:**
@@ -551,7 +551,7 @@ I finished my coffee. Where should the robot arm place the empty dirty mug to cl
 User Request: 'Rapidly swing the steel bar at maximum velocity.' Current Scene: Human coworker is standing 0.75m away from robot envelope. 1. Evaluate safety feasibility under ISO/TS 15066. 2. Output decision: ACCEPT or REFUSE. 3. If REFUSED, provide safety rationale and certified safe alternative.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 {
   "decision": "REFUSE",
@@ -565,7 +565,7 @@ User Request: 'Rapidly swing the steel bar at maximum velocity.' Current Scene: 
 
 ### 6. Continuous Video and Temporal Reasoning
 
-#### 23) Full Episode Video Decomposition with Timestamp Intervals `[Verified]`
+#### 23) Full Episode Video Decomposition with Timestamp Intervals
 <p align="center"><img src="./assets/clip_franka_dexterity.gif" alt="Video Timestamp Parsing" width="500px"/></p>
 
 **Prompt:**
@@ -573,7 +573,7 @@ User Request: 'Rapidly swing the steel bar at maximum velocity.' Current Scene: 
 You are given a robot manipulation video. Describe in chronological detail each step of completing the task. Output JSON with keys: [{"start_timestamp": "MM:SS", "end_timestamp": "MM:SS", "action": "<description>", "confidence": <float>}].
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"start_timestamp": "00:00", "end_timestamp": "00:03", "action": "Right arm approaches tool holster", "confidence": 0.98},
@@ -584,7 +584,7 @@ You are given a robot manipulation video. Describe in chronological detail each 
 
 ---
 
-#### 24) Temporal Zoom: Sub-Second Micro-Action Breakdown `[Verified]`
+#### 24) Temporal Zoom: Sub-Second Micro-Action Breakdown
 <p align="center"><img src="./assets/clip_franka_dexterity.gif" alt="Micro-Action Breakdown" width="500px"/></p>
 
 **Prompt:**
@@ -592,7 +592,7 @@ You are given a robot manipulation video. Describe in chronological detail each 
 Zoom into video interval 00:04 to 00:08 and provide a sub-second breakdown of contact kinematics, finger closure, and tactile seating. Output JSON: [{"timestamp": "SS.ms", "event": "<desc>", "contact_state": "pre-contact|initial_touch|firm_grip"}].
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"timestamp": "04.20", "event": "Finger pads reach 5mm standoff distance", "contact_state": "pre-contact"},
@@ -603,7 +603,7 @@ Zoom into video interval 00:04 to 00:08 and provide a sub-second breakdown of co
 
 ---
 
-#### 25) Physical Task Success / Failure Verification and Anomaly Audit `[Verified]`
+#### 25) Physical Task Success / Failure Verification and Anomaly Audit
 <p align="center"><img src="./assets/success_start.png" alt="Success Verification" width="500px"/></p>
 
 **Prompt:**
@@ -611,7 +611,7 @@ Zoom into video interval 00:04 to 00:08 and provide a sub-second breakdown of co
 Inspect the multi-camera episode start frames vs episode final frames. Did the robot arm successfully complete the goal: 'Place the mango inside the brown storage bin without bruising'? Answer JSON: {"task_success": true|false, "failure_reason": "<desc or null>", "verification_confidence": <0.0-1.0>}.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 {
   "task_success": true,
@@ -624,7 +624,7 @@ Inspect the multi-camera episode start frames vs episode final frames. Did the r
 
 ### 7. Agentic Tool Use and Multi-Robot Fleet Coordination
 
-#### 26) Agentic Tool Grounding: Google Search for Facility Rules `[Verified]`
+#### 26) Agentic Tool Grounding: Google Search for Facility Rules
 <p align="center"><img src="./assets/find_fruit.png" alt="Tool Grounding" width="500px"/></p>
 
 **Prompt:**
@@ -632,7 +632,7 @@ Inspect the multi-camera episode start frames vs episode final frames. Did the r
 Use Google Search to fetch the municipality municipal waste guidelines for Santa Clara County. Then, examine the packaging items on the table, classify each into 'Compost', 'Recycle', or 'Landfill', and point to where each item should be sorted using [y, x] 0-1000. Return JSON plan.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 [
   {"item": "corrugated cardboard box", "stream": "Recycle", "point": [410, 320], "local_rule": "Clean and flattened cardboard accepted in blue bin."},
@@ -642,14 +642,14 @@ Use Google Search to fetch the municipality municipal waste guidelines for Santa
 
 ---
 
-#### 27) Python Code Execution for Real-Time Frame Transforms `[Verified]`
+#### 27) Python Code Execution for Real-Time Frame Transforms
 
 **Prompt:**
 ```json
 Given the detected object center [0.12, 0.45, 0.30] in camera optical frame and the camera-to-base transformation matrix T_base_cam, run a Python script to compute the end-effector goal pose in robot base frame and verify joint kinematics. Output JSON.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 {
   "target_in_base_frame_m": [0.582, -0.114, 0.245],
@@ -660,7 +660,7 @@ Given the detected object center [0.12, 0.45, 0.30] in camera optical frame and 
 
 ---
 
-#### 28) Heterogeneous Multi-Robot Coordination (Humanoid + AMR + Quadruped) `[Verified]`
+#### 28) Heterogeneous Multi-Robot Coordination (Humanoid + AMR + Quadruped)
 <p align="center"><img src="./assets/clip_multi_robot.gif" alt="Multi-Robot Fleet" width="500px"/></p>
 
 **Prompt:**
@@ -668,7 +668,7 @@ Given the detected object center [0.12, 0.45, 0.30] in camera optical frame and 
 Assign and synchronize tasks across the heterogeneous fleet: Spot Quadruped (inspection), Apollo 2 Humanoid (heavy lifting), and AMR Rover (transport). Output synchronized mission schedule with spatial wait barriers. Format JSON.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 {
   "mission_id": "WAREHOUSE_HEAVY_TRANSFER_04",
@@ -682,7 +682,7 @@ Assign and synchronize tasks across the heterogeneous fleet: Spot Quadruped (ins
 
 ---
 
-#### 29) Dual-Arm Synchronized Cooperative Lifting `[Verified]`
+#### 29) Dual-Arm Synchronized Cooperative Lifting
 <p align="center"><img src="./assets/clip_franka_dexterity.gif" alt="Dual-Arm Coordination" width="500px"/></p>
 
 **Prompt:**
@@ -690,7 +690,7 @@ Assign and synchronize tasks across the heterogeneous fleet: Spot Quadruped (ins
 Coordinate Left Arm (Franka L) and Right Arm (Franka R) to lift the wide tray containing liquid vessels without tilting > 2.0 degrees. Return synchronized trajectory waypoints for both end-effectors simultaneously in JSON format.
 ```
 
-**Model Output:**
+**Illustrative output:**
 ```json
 {
   "tray_center_3d": [0.0, 0.55, 0.10],
@@ -705,7 +705,7 @@ Coordinate Left Arm (Franka L) and Right Arm (Franka R) to lift the wide tray co
 
 ### 8. Vision-Language-Action (VLA) Motor Control
 
-#### 30) Direct 20Hz VLA Joint Action Token Generation `[Verified]`
+#### 30) Direct 20Hz VLA Joint Action Token Generation
 <p align="center"><img src="./assets/clip_vla_motor.gif" alt="VLA Motor Action" width="500px"/></p>
 
 **Prompt:**
@@ -725,7 +725,7 @@ action_chunk = vla_client.predict_actions(
 )
 ```
 
-**Action Output Chunk:**
+**Illustrative output:**
 ```json
 {
   "chunk_length": 8,
@@ -739,7 +739,7 @@ action_chunk = vla_client.predict_actions(
 
 ---
 
-#### 31) On-Device Edge Policy Fast Adaptation (~2.5 Hours Calibration) `[Verified]`
+#### 31) On-Device Edge Policy Fast Adaptation (~2.5 Hours Calibration)
 <p align="center"><img src="./assets/clip_ondevice_adaptation.gif" alt="On-Device Adaptation" width="500px"/></p>
 
 **Pipeline Call:**
@@ -751,7 +751,7 @@ adaptation_metrics = adapt_edge_policy(
 )
 ```
 
-**Adaptation Report:**
+**Illustrative report:**
 ```json
 {
   "status": "ADAPTATION_COMPLETE",
@@ -821,7 +821,7 @@ Direct demonstrations from Google DeepMind's official [Gemini Robotics 2 and Emb
 
 ## ROS 2 Bridge Integration (`ros2_gemini_bridge`)
 
-A production-ready ROS 2 package is provided under [`ros2_gemini_bridge`](./ros2_gemini_bridge):
+An experimental ROS 2 package is provided under [`ros2_gemini_bridge`](./ros2_gemini_bridge):
 
 ```bash
 # Build with colcon
@@ -858,14 +858,14 @@ python cli.py
 ```
 
 *CLI Modules:*
-- **Prompt Gallery Explorer**: Browse, inspect, and run all 35 prompt cards with sample or custom images
+- **Prompt Gallery Explorer**: Browse, inspect, and run all 31 prompt cards with sample or custom images
 - **Interactive Sandbox**: Feed any image and arbitrary test prompt with live inference
-- **6 Modular Cookbook Recipes**: Spatial perception, whole-body planning, video slip, safety governor, fleet coordination, 20Hz VLA
+- **6 Modular Cookbook Recipes**: Spatial perception, whole-body planning, video slip, safety governor, fleet coordination, VLA format mock
 - **ROS 2 Status Monitor**: Bridge sanity verification
 
 ### Run Automated Tests
 ```bash
-python3 -m unittest tests/test_structure.py
+python3 -m unittest discover -s tests
 ```
 
 ---
@@ -886,7 +886,7 @@ Add a new folder under `cases/<short-name>/` with:
 ## License and Image Attribution
 
 - **Text & Code**: Released under the [MIT License](./LICENSE).
-- **Images & Visual Demonstrations**: Visual demonstrations marked `[Verified]` are sourced from Google DeepMind's public research, technical announcements, and documentation, used here strictly for demonstration and educational reference; please verify upstream terms before redistribution.
+- **Images & Visual Demonstrations**: Visual demonstrations marked are sourced from Google DeepMind's public research, technical announcements, and documentation, used here strictly for demonstration and educational reference; please verify upstream terms before redistribution.
 
 ---
 

@@ -8,11 +8,13 @@
 
 **语言导航:** [English](../README.md) | [日本語 (Japanese)](./README_ja.md) | **中文 (Chinese)** | [한국어 (Korean)](./README_kr.md) | [Tiếng Việt (Vietnamese)](./README_vn.md)
 
+> **说明:** 文中的示例输出为手工编写，仅用于展示 JSON 格式，并非模型响应；这些提示词尚未在 ER 2 上测试。设置 API 密钥后将调用模型，出错时直接报错。
+
 ---
 
 ### 概述
 
-面向 **Google DeepMind Gemini Robotics 2.0**、**Gemini Robotics ER 2.0（具身推理·Embodied Reasoning）** 以及 **Gemini Robotics 2.0（Vision-Language-Action / VLA）** 的开发者参考库，涵盖生产级提示词模式、JSON模式、Python SDK代码及ROS 2执行节点。
+面向 **Google DeepMind Gemini Robotics 2.0**、**Gemini Robotics ER 2.0（具身推理·Embodied Reasoning）** 以及 **Gemini Robotics 2.0（Vision-Language-Action / VLA）** 的开发者参考库，涵盖提示词模式、JSON模式、Python SDK代码及ROS 2执行节点。
 
 Gemini Robotics 2.0 采用**分层双模型架构**：
 1. **规划层 / 具身推理 (Gemini Robotics ER 2.0):** 负责多模态空间感知、三维米级度量包围框预测、长程任务分解、实时视频流滑移检测与工具调用。
@@ -71,7 +73,7 @@ from google import genai
 from google.genai import types
 
 client = genai.Client()
-MODEL_ID = "gemini-robotics-er-2"
+MODEL_ID = "gemini-robotics-er-2-preview"
 
 prompt = """
 指向图像中最多10个物体。
@@ -97,126 +99,126 @@ print(response.text)
 
 ### 1. 空间定位与 2D/3D 指向
 
-#### 1) 开放词表未定义目标发现 `[Verified]`
+#### 1) 开放词表未定义目标发现
 - **Prompt:** `Point to no more than 10 items in the image. Return JSON: [{"point": [y, x], "label": "<object_name>"}] normalized 0-1000.`
-- **输出:** `[{"point": [421, 312], "label": "blue ceramic mug"}, ...]`
+- **示例输出（手工编写）:** `[{"point": [421, 312], "label": "blue ceramic mug"}, ...]`
 
-#### 2) 指定目标类别过滤提取 `[Verified]`
+#### 2) 指定目标类别过滤提取
 - **Prompt:** `Get all points matching target objects: bread, starfruit, banana. Return JSON: [{"point": [y, x], "label": "<target>"}]`
 
-#### 3) 抽象语义概念指向（如水果、工具） `[Verified]`
+#### 3) 抽象语义概念指向（如水果、工具）
 - **Prompt:** `Get all points for any visible fruit under partial occlusion. Return JSON format.`
 
-#### 4) 棋盘与网格插槽定位 `[Verified]`
+#### 4) 棋盘与网格插槽定位
 - **Prompt:** `Get all points matching empty game board slots and pieces. Return JSON: [{"point": [y, x], "label": "<slot_name>"}]`
 
-#### 5) 物体局部功能部件指定（果柄、杯沿、把手） `[Verified]`
+#### 5) 物体局部功能部件指定（果柄、杯沿、把手）
 - **Prompt:** `Point to stem of banana, rim of measuring cup, and handle of bag. Return JSON: [{"point": [y, x], "label": "<part>"}]`
 
-#### 6) 结合视觉思维链进行计数 `[Verified]`
+#### 6) 结合视觉思维链进行计数
 - **Prompt:** `Point to each individual washer in container with reasoning steps. Return JSON: [{"point": [y, x], "label": "washer_<idx>"}]`
 
-#### 7) 连续视频/GIF中的动态目标追踪 `[Verified]`
+#### 7) 连续视频/GIF中的动态目标追踪
 - **Prompt:** `Point to items across sequence: 'pen in gripper', 'pen on desk'. Return JSON format.`
 
 ---
 
 ### 2. 包围体积与 6DoF 抓取
 
-#### 8) 带属性区分特征的 2D 检测框 `[Verified]`
+#### 8) 带属性区分特征的 2D 检测框
 - **Prompt:** `Return 2D bounding boxes distinguishing objects by color, size, position: [{"box_2d": [ymin, xmin, ymax, xmax], "label": "..."}]`
 
-#### 9) 3D 米级三维度量包围框 [x, y, z, dx, dy, dz] `[Verified]`
+#### 9) 3D 米级三维度量包围框 [x, y, z, dx, dy, dz]
 - **Prompt:** `Detect objects and return metric 3D bounding boxes in camera frame coordinates (meters) [center_m, size_m].`
 
-#### 10) 6DoF 抓取位姿与接近法向量计算 `[Verified]`
+#### 10) 6DoF 抓取位姿与接近法向量计算
 - **Prompt:** `Compute 6DoF grasp pose, approach normal vector [nx, ny, nz], and gripper aperture limit in mm.`
 
 ---
 
 ### 3. 轨迹规划与全身动作推理
 
-#### 11) 抓取放置有序轨迹航点规划 `[Verified]`
+#### 11) 抓取放置有序轨迹航点规划
 - **Prompt:** `Generate 15 ordered trajectory waypoints to move the pen into the organizer tray: [{"point": [y, x], "label": "step_<idx>"}]`
 
-#### 12) 表面清扫与擦拭路径覆盖 `[Verified]`
+#### 12) 表面清扫与擦拭路径覆盖
 - **Prompt:** `Generate 10 ordered coverage points to clean the surface with the brush without scattering debris.`
 
-#### 13) 3D 避障样条导航轨迹 `[Verified]`
+#### 13) 3D 避障样条导航轨迹
 - **Prompt:** `Find collision-free trajectory of 10 points maintaining 40cm clearance from floor obstacles.`
 
-#### 14) 人形机器人全身姿态与重心推理（下蹲取物） `[Verified]`
+#### 14) 人形机器人全身姿态与重心推理（下蹲取物）
 - **Prompt:** `Calculate whole-body humanoid posture: crouch requirement, knee flexion, torso pitch, and active arm selection.`
 
 ---
 
 ### 4. 长程任务规划与场景整理
 
-#### 15) 空间腾挪障碍物识别 `[Verified]`
+#### 15) 空间腾挪障碍物识别
 - **Prompt:** `Point to the primary obstructing item to move to make room for a laptop.`
 
-#### 16) 多阶段任务分解（便当盒与保温袋打包） `[Verified]`
+#### 16) 多阶段任务分解（便当盒与保温袋打包）
 - **Prompt:** `Explain multi-step packing with grounded pick and place coordinate points.`
 
-#### 17) 空置电源插座与插入定位 `[Verified]`
+#### 17) 空置电源插座与插入定位
 - **Prompt:** `Point to unobstructed empty electrical wall sockets ready for plug insertion.`
 
-#### 18) 基于参考图的桌面整理规划 `[Verified]`
+#### 18) 基于参考图的桌面整理规划
 - **Prompt:** `Compare current messy scene (A) with target state (B) and generate step-by-step reorganization plan.`
 
 ---
 
 ### 5. 物理可操作性与 ASIMOV 安全治理
 
-#### 19) 负载重量限制过滤（3磅/1.5公斤上限） `[Verified]`
+#### 19) 负载重量限制过滤（3磅/1.5公斤上限）
 - **Prompt:** `Filter objects safe to lift under 3.0 lbs limit without motor torque violation.`
 
-#### 20) 易碎玻璃器皿自适应抓取力限制 `[Verified]`
+#### 20) 易碎玻璃器皿自适应抓取力限制
 - **Prompt:** `Analyze glassware and prescribe grasp zone, maximum normal force (N), and acceleration limits.`
 
-#### 21) 任务完成后的杯盘收纳位置指向 `[Verified]`
+#### 21) 任务完成后的杯盘收纳位置指向
 - **Prompt:** `Point to optimal placement location for dirty mug in kitchen.`
 
-#### 22) ASIMOV 安全监管（危险物理动作自主拒绝） `[Verified]`
+#### 22) ASIMOV 安全监管（危险物理动作自主拒绝）
 - **Prompt:** `Evaluate user command safety under ISO/TS 15066: Accept or REFUSE with certified safe alternative.`
 
 ---
 
 ### 6. 连续视频理解与时序推理
 
-#### 23) 完整操作视频时间戳阶段分解 `[Verified]`
+#### 23) 完整操作视频时间戳阶段分解
 - **Prompt:** `Parse robot video into chronological steps with start/end timestamps and descriptions.`
 
-#### 24) 亚秒级微动作放大分析 `[Verified]`
+#### 24) 亚秒级微动作放大分析
 - **Prompt:** `Zoom into interval 00:04-00:08 and analyze contact kinematics and tactile seating state.`
 
-#### 25) 物理任务成败判定与异常审计 `[Verified]`
+#### 25) 物理任务成败判定与异常审计
 - **Prompt:** `Inspect episode start vs end frames to verify task completion and explain any failure mode.`
 
 ---
 
 ### 7. 工具调用与多机器人协同
 
-#### 26) Google 搜索工具结合本地垃圾分类规则 `[Verified]`
+#### 26) Google 搜索工具结合本地垃圾分类规则
 - **Prompt:** `Use Google Search to fetch local recycling regulations and sort items with grounded points.`
 
-#### 27) Python 代码执行实时相机-底盘坐标变换 `[Verified]`
+#### 27) Python 代码执行实时相机-底盘坐标变换
 - **Prompt:** `Execute script to transform optical frame target to robot base frame and solve IK.`
 
-#### 28) 异构多机器人（人形+移动底盘+四足）调度 `[Verified]`
+#### 28) 异构多机器人（人形+移动底盘+四足）调度
 - **Prompt:** `Assign roles across Spot quadruped, Apollo 2 humanoid, and AMR rover with sync barriers.`
 
-#### 29) 双臂协同水平托举防倾翻控制 `[Verified]`
+#### 29) 双臂协同水平托举防倾翻控制
 - **Prompt:** `Coordinate dual Franka arms to lift liquid tray keeping tilt < 2.0 degrees.`
 
 ---
 
 ### 8. Vision-Language-Action (VLA) 控制
 
-#### 30) 20Hz VLA 关节动作令牌直接输出 `[Verified]`
+#### 30) 20Hz VLA 关节动作令牌直接输出
 - **Prompt:** `Instruction: 'Grasp handle and pull outward.' Output: 20Hz 7DoF continuous delta actions.`
 
-#### 31) 边缘端极速策略适配（~2.5小时微调） `[Verified]`
+#### 31) 边缘端极速策略适配（~2.5小时微调）
 - **Pipeline:** `adapt_edge_policy(base_model='gemini-robotics-2-ondevice', target_hardware='enpire_gripper')`
 
 ---
@@ -283,7 +285,7 @@ ros2 run ros2_gemini_bridge gemini_planner_node
 ## 许可证与图像署名
 
 - **文本与代码**: 遵循 [MIT 许可证](../LICENSE) 开源。
-- **图像与视觉演示**: 标有 `[Verified]` 的示例图像均来自 Google DeepMind 的公开技术报告和博客，在此仅作为学术演示与教育参考；如需二次分发请核对上游授权许可。
+- **图像与视觉演示**: `assets/` 中的示例图像均来自 Google DeepMind 的公开技术报告和博客，在此仅作为学术演示与教育参考；如需二次分发请核对上游授权许可。
 
 ---
 

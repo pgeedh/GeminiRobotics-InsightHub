@@ -19,9 +19,9 @@ except ImportError:
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-API_KEY = os.getenv("GEMINI_API_KEY")
+from gemini_client import DEFAULT_MODEL, EXAMPLE_BANNER, generate, has_api_key, upload_video
 
-def run_video_recipe(video_path: str = "robot_incident_log.mp4", model_name: str = "gemini-robotics-er-2"):
+def run_video_recipe(video_path: str = "robot_incident_log.mp4", model_name: str = DEFAULT_MODEL):
     print("=" * 60)
     print("Recipe 3: Video Slip & Anomaly Tracking")
     print(f"Target Model: {model_name}")
@@ -50,20 +50,13 @@ def run_video_recipe(video_path: str = "robot_incident_log.mp4", model_name: str
     }
     """
 
-    if API_KEY and os.path.exists(video_path):
-        try:
-            from google import genai
-            client = genai.Client(api_key=API_KEY)
-            video_file = client.files.upload(file=video_path)
-            response = client.models.generate_content(
-                model=model_name,
-                contents=[video_file, prompt]
-            )
-            print("\n[LIVE VIDEO ANALYSIS]")
-            print(response.text)
-            return response.text
-        except Exception as e:
-            print(f"[WARN] Live video API call failed ({e}). Running simulated recipe...")
+    if has_api_key():
+        if not os.path.exists(video_path):
+            raise FileNotFoundError(f"Video not found: {video_path}. Pass one with --video.")
+        text = generate([upload_video(video_path), prompt], model=model_name)
+        print("\n[LIVE VIDEO ANALYSIS]")
+        print(text)
+        return text
 
     sim_report = {
         "episode_duration_sec": 12.4,
@@ -81,13 +74,13 @@ def run_video_recipe(video_path: str = "robot_incident_log.mp4", model_name: str
         ],
         "task_outcome": "FAILURE_RECOVERED"
     }
-    print("\n[GROUNDED RECIPE OUTPUT]")
+    print("\n" + EXAMPLE_BANNER)
     print(json.dumps(sim_report, indent=2))
     return json.dumps(sim_report)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Recipe 3: Video Slip & Anomaly Tracking")
     parser.add_argument("--video", default="robot_incident_log.mp4", help="Path to video file")
-    parser.add_argument("--model", default="gemini-robotics-er-2", help="Model ID")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="Model ID")
     args = parser.parse_args()
     run_video_recipe(args.video, args.model)

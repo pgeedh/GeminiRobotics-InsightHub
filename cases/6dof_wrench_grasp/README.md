@@ -1,7 +1,7 @@
 # Case: 6DoF Grasp Affordance with Approach Vector
 
 **Description:** Evaluates a target mechanical tool and outputs an approach normal vector, grip aperture width, and grasp point.  
-**Target Model:** `gemini-robotics-er-2`  
+**Target Model:** `gemini-robotics-er-2-preview`  
 **Primary Source:** [Google DeepMind Gemini Robotics Technical Documentation](https://deepmind.google/models/gemini-robotics/embodied-reasoning/)
 
 ### Prompt

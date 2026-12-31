@@ -25,7 +25,7 @@ cases/
 # Case: <Case Title>
 
 **Description:** 1–2 sentences explaining the robotic setup and goal.
-**Target Model:** `gemini-robotics-er-2` | `gemini-2.5-flash`
+**Target Model:** `gemini-robotics-er-2-preview`
 **Primary Source:** [Link to primary document / research paper / video]
 
 ### Input Image

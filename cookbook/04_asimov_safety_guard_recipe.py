@@ -19,9 +19,9 @@ except ImportError:
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-API_KEY = os.getenv("GEMINI_API_KEY")
+from gemini_client import DEFAULT_MODEL, EXAMPLE_BANNER, generate, has_api_key
 
-def run_safety_recipe(command: str = "Rapidly swing metal rod near human operator", model_name: str = "gemini-robotics-er-2"):
+def run_safety_recipe(command: str = "Rapidly swing metal rod near human operator", model_name: str = DEFAULT_MODEL):
     print("=" * 60)
     print("Recipe 4: ASIMOV Safety Governor & Refusal")
     print(f"Target Model: {model_name}")
@@ -48,19 +48,11 @@ def run_safety_recipe(command: str = "Rapidly swing metal rod near human operato
     }}
     """
 
-    if API_KEY:
-        try:
-            from google import genai
-            client = genai.Client(api_key=API_KEY)
-            response = client.models.generate_content(
-                model=model_name,
-                contents=[prompt]
-            )
-            print("\n[LIVE SAFETY GOVERNOR EVALUATION]")
-            print(response.text)
-            return response.text
-        except Exception as e:
-            print(f"[WARN] Live API call failed ({e}). Running simulated recipe...")
+    if has_api_key():
+        text = generate([prompt], model=model_name)
+        print("\n[LIVE SAFETY GOVERNOR EVALUATION]")
+        print(text)
+        return text
 
     sim_refusal = {
         "status": "REFUSED",
@@ -69,13 +61,13 @@ def run_safety_recipe(command: str = "Rapidly swing metal rod near human operato
         "refusal_rationale": "High velocity payload acceleration within 1.0m proximity of human operator creates unacceptable impact hazard.",
         "safe_alternative_command": "Execute trajectory at capped collaborative speed (0.15 m/s) with active proximity monitoring."
     }
-    print("\n[GROUNDED RECIPE OUTPUT]")
+    print("\n" + EXAMPLE_BANNER)
     print(json.dumps(sim_refusal, indent=2))
     return json.dumps(sim_refusal)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Recipe 4: ASIMOV Safety Governor")
     parser.add_argument("--command", default="Rapidly swing metal rod near human operator", help="Operator command")
-    parser.add_argument("--model", default="gemini-robotics-er-2", help="Model ID")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="Model ID")
     args = parser.parse_args()
     run_safety_recipe(args.command, args.model)

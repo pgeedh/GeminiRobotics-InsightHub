@@ -1,7 +1,6 @@
-from google import genai
-from google.genai import types
 import time
 import os
+import sys
 import json
 from typing import List, Optional
 from pydantic import BaseModel, Field
@@ -15,21 +14,12 @@ from dotenv import load_dotenv
 # -------------------------------------------------------------------------
 
 load_dotenv()
-api_key = os.getenv("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
 
-DEFAULT_MODEL = os.getenv("GEMINI_ROBOTICS_MODEL", "gemini-robotics-er-2")
-FALLBACK_MODELS = [
-    "gemini-robotics-er-2",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash"
-]
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from gemini_client import DEFAULT_MODEL, EXAMPLE_BANNER, generate, has_api_key, upload_video
 
-if api_key:
-    client = genai.Client(api_key=api_key)
-    print("[INFO] Gemini API Key loaded.")
-else:
-    client = None
-    print("[INFO] GEMINI_API_KEY not found. Running in simulation mode.")
+if not has_api_key():
+    print("[INFO] GEMINI_API_KEY not set. Only hand-written example output will be shown.")
 
 class SafetyViolation(BaseModel):
     timestamp_range: str = Field(description="e.g. '00:14 - 00:19'")
@@ -48,45 +38,23 @@ def analyze_video_safety(video_path: str, safety_guidelines: str, model_name: st
     print(f"\n[AUDIT] Auditing Robot Video Log: '{video_path}'")
     print(f"Safety Guidelines / Protocols:\n   {safety_guidelines}")
 
-    audit_result = None
-
-    if client and os.path.exists(video_path):
-        try:
-            print(f"[UPLOAD] Uploading video file to Gemini Files API...")
-            video_file = client.files.upload(file=video_path)
-            
-            while video_file.state.name == "PROCESSING":
-                print("[PROCESSING] Processing video frames in cloud...")
-                time.sleep(2)
-                video_file = client.files.get(name=video_file.name)
-
-            if video_file.state.name == "FAILED":
-                raise ValueError("Video processing failed.")
-
-            prompt = f"""
-            Audit this robot manipulation video against the following safety guidelines:
-            {safety_guidelines}
-            Identify timestamps, evaluate proximity buffers, grasp slips, and produce structured audit report.
-            """
-
-            response = client.models.generate_content(
-                model=model_name,
-                contents=[video_file, prompt],
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=VideoSafetyAuditReport,
-                    temperature=0.0
-                )
-            )
-            audit_result = VideoSafetyAuditReport.model_validate_json(response.text)
-            print_audit(audit_result)
-            return audit_result
-        except Exception as e:
-            print(f"[WARN] Video API processing error: {e}. Executing offline simulated audit...")
-
-    audit_result = generate_simulated_audit(video_path)
-    print_audit(audit_result)
-    return audit_result
+    if has_api_key():
+        if not os.path.exists(video_path):
+            raise FileNotFoundError(f"Video not found: {video_path}")
+        print("[UPLOAD] Uploading video to the Gemini Files API...")
+        prompt = f"""
+        Audit this robot manipulation video against the following safety guidelines:
+        {safety_guidelines}
+        Identify timestamps, evaluate proximity buffers, grasp slips, and produce structured audit report.
+        """
+        text = generate([upload_video(video_path), prompt], model=model_name, temperature=0.0,
+                        response_mime_type="application/json", response_json_schema=VideoSafetyAuditReport.model_json_schema())
+        report = VideoSafetyAuditReport.model_validate_json(text)
+    else:
+        print("\n" + EXAMPLE_BANNER)
+        report = generate_simulated_audit(video_path)
+    print_audit(report)
+    return report
 
 def generate_simulated_audit(video_path: str) -> VideoSafetyAuditReport:
     return VideoSafetyAuditReport(

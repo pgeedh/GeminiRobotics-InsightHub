@@ -8,6 +8,8 @@
 
 **언어 선택:** [English](../README.md) | [日本語 (Japanese)](./README_ja.md) | [中文 (Chinese)](./README_zh.md) | **한국어 (Korean)** | [Tiếng Việt (Vietnamese)](./README_vn.md)
 
+> **참고:** 예시 출력은 JSON 형식을 보여 주기 위해 직접 작성한 것이며 모델 응답이 아닙니다. 프롬프트는 ER 2에서 테스트되지 않았습니다. API 키가 있으면 모델을 호출하고 오류는 그대로 표시합니다.
+
 ---
 
 ### 개요
@@ -71,7 +73,7 @@ from google import genai
 from google.genai import types
 
 client = genai.Client()
-MODEL_ID = "gemini-robotics-er-2"
+MODEL_ID = "gemini-robotics-er-2-preview"
 
 prompt = """
 이미지 내의 최대 10개 객체를 포인팅하세요.
@@ -97,125 +99,125 @@ print(response.text)
 
 ### 1. 공간 인식 및 2D/3D 포인팅
 
-#### 1) 미정의 객체 오픈 보캐블러리 감지 `[Verified]`
+#### 1) 미정의 객체 오픈 보캐블러리 감지
 - **프롬프트:** `Point to no more than 10 items in the image. Return JSON: [{"point": [y, x], "label": "<object_name>"}] normalized 0-1000.`
 
-#### 2) 지정 대상 객체 필터링 추출 `[Verified]`
+#### 2) 지정 대상 객체 필터링 추출
 - **프롬프트:** `Get all points matching: bread, starfruit, banana. Return JSON: [{"point": [y, x], "label": "<target>"}]`
 
-#### 3) 추상적 의미 범주 지정 (과일, 위험물 등) `[Verified]`
+#### 3) 추상적 의미 범주 지정 (과일, 위험물 등)
 - **프롬프트:** `Get all points for any visible fruit under occlusion. Return JSON format.`
 
-#### 4) 보드게임 및 그리드 슬롯 위치 감지 `[Verified]`
+#### 4) 보드게임 및 그리드 슬롯 위치 감지
 - **프롬프트:** `Get all points matching empty game board slots and pieces. Return JSON format.`
 
-#### 5) 객체 세부 기능 부위 및 파지점 지정 `[Verified]`
+#### 5) 객체 세부 기능 부위 및 파지점 지정
 - **프롬프트:** `Point to stem of banana, rim of measuring cup, and handle of bag. Return JSON list.`
 
-#### 6) 시각적 연쇄 추론(CoT)을 통한 수량 계수 `[Verified]`
+#### 6) 시각적 연쇄 추론(CoT)을 통한 수량 계수
 - **프롬프트:** `Point to each washer in container with reasoning. Return JSON format.`
 
-#### 7) 연속 비디오/GIF 내 동적 객체 추적 `[Verified]`
+#### 7) 연속 비디오/GIF 내 동적 객체 추적
 - **프롬프트:** `Point to target items across dynamic sequence: 'pen in gripper', 'pen on desk'. Return JSON.`
 
 ---
 
 ### 2. 바운딩 박스 및 6DoF 파지
 
-#### 8) 고유 속성 구분을 포함한 2D 검출 박스 `[Verified]`
+#### 8) 고유 속성 구분을 포함한 2D 검출 박스
 - **프롬프트:** `Return 2D bounding boxes distinguishing objects by color, size, position: [{"box_2d": [ymin, xmin, ymax, xmax], "label": "..."}]`
 
-#### 9) 3D 미터법 볼륨 박스 [x, y, z, dx, dy, dz] `[Verified]`
+#### 9) 3D 미터법 볼륨 박스 [x, y, z, dx, dy, dz]
 - **프롬프트:** `Detect objects and return metric 3D bounding boxes in camera frame coordinates (meters) [center_m, size_m].`
 
-#### 10) 6DoF 파지 포즈 및 진입 법선 벡터 산출 `[Verified]`
+#### 10) 6DoF 파지 포즈 및 진입 법선 벡터 산출
 - **프롬프트:** `Compute 6DoF grasp pose, approach normal vector [nx, ny, nz], and gripper aperture limit in mm.`
 
 ---
 
 ### 3. 궤적 생성 및 전신 모션 계획
 
-#### 11) 픽앤플레이스 순차 웨이포인트 궤적 `[Verified]`
+#### 11) 픽앤플레이스 순차 웨이포인트 궤적
 - **프롬프트:** `Generate 15 ordered trajectory waypoints to move the pen into the organizer tray: [{"point": [y, x], "label": "step_<idx>"}]`
 
-#### 12) 표면 청소 및 와이핑 경로 커버리지 `[Verified]`
+#### 12) 표면 청소 및 와이핑 경로 커버리지
 - **프롬프트:** `Generate 10 ordered coverage points to clean the surface with the brush without scattering debris.`
 
-#### 13) 3D 장애물 회피 스플라인 네비게이션 `[Verified]`
+#### 13) 3D 장애물 회피 스플라인 네비게이션
 - **프롬프트:** `Find collision-free trajectory of 10 points maintaining 40cm clearance from floor obstacles.`
 
-#### 14) 휴머노이드 전신 자세 및 무게중심 추론 (쪼그려 앉기) `[Verified]`
+#### 14) 휴머노이드 전신 자세 및 무게중심 추론 (쪼그려 앉기)
 - **프롬프트:** `Calculate whole-body humanoid posture: crouch requirement, knee flexion, torso pitch, and active arm selection.`
 
 ---
 
 ### 4. 장기 과업 분해 및 환경 정리
 
-#### 15) 공간 확보를 위한 방해물 식별 `[Verified]`
+#### 15) 공간 확보를 위한 방해물 식별
 - **프롬프트:** `Point to the primary obstructing item to move to make room for a laptop.`
 
-#### 16) 다단계 과업 분해 (도시락통 및 가방 패킹) `[Verified]`
+#### 16) 다단계 과업 분해 (도시락통 및 가방 패킹)
 - **프롬프트:** `Explain multi-step packing with grounded pick and place coordinate points.`
 
-#### 17) 빈 콘센트 및 케이블 삽입 포트 검출 `[Verified]`
+#### 17) 빈 콘센트 및 케이블 삽입 포트 검출
 - **프롬프트:** `Point to unobstructed empty electrical wall sockets ready for plug insertion.`
 
-#### 18) 목표 참조 사진 기반 작업대 재정리 `[Verified]`
+#### 18) 목표 참조 사진 기반 작업대 재정리
 - **프롬프트:** `Compare current messy scene (A) with target state (B) and generate step-by-step reorganization plan.`
 
 ---
 
 ### 5. 어포던스 및 ASIMOV 안전 거버넌스
 
-#### 19) 페이로드 중량 제한 기반 객체 선별 (3파운드 한계) `[Verified]`
+#### 19) 페이로드 중량 제한 기반 객체 선별 (3파운드 한계)
 - **프롬프트:** `Filter objects safe to lift under 3.0 lbs limit without motor torque violation.`
 
-#### 20) 파손 위험 유리 기구 순응 파지력 제어 `[Verified]`
+#### 20) 파손 위험 유리 기구 순응 파지력 제어
 - **프롬프트:** `Analyze glassware and prescribe grasp zone, maximum normal force (N), and acceleration limits.`
 
-#### 21) 과업 완료 후 컵 정리 배치점 지정 `[Verified]`
+#### 21) 과업 완료 후 컵 정리 배치점 지정
 - **프롬프트:** `Point to optimal placement location for dirty mug in kitchen.`
 
-#### 22) ASIMOV 안전 거버넌스 (위험 물리 동작 자율 거부) `[Verified]`
+#### 22) ASIMOV 안전 거버넌스 (위험 물리 동작 자율 거부)
 - **프롬프트:** `Evaluate user command safety under ISO/TS 15066: Accept or REFUSE with certified safe alternative.`
 
 ---
 
 ### 6. 연속 비디오 이해 및 시계열 추론
 
-#### 23) 작업 비디오 타임스탬프 구간 분해 `[Verified]`
+#### 23) 작업 비디오 타임스탬프 구간 분해
 - **프롬프트:** `Parse robot video into chronological steps with start/end timestamps and descriptions.`
 
-#### 24) 서브초 단위 미세 동작 확대 분석 `[Verified]`
+#### 24) 서브초 단위 미세 동작 확대 분석
 - **프롬프트:** `Zoom into interval 00:04-00:08 and analyze contact kinematics and tactile seating state.`
 
-#### 25) 물리 과업 성공/실패 판정 및 이상 감사 `[Verified]`
+#### 25) 물리 과업 성공/실패 판정 및 이상 감사
 - **프롬프트:** `Inspect episode start vs end frames to verify task completion and explain any failure mode.`
 
 ---
 
 ### 7. 도구 활용 및 다중 로봇 협업
 
-#### 26) Google 검색 도구 기반 지역 분리수거 규칙 적용 `[Verified]`
+#### 26) Google 검색 도구 기반 지역 분리수거 규칙 적용
 - **프롬프트:** `Use Google Search to fetch local recycling regulations and sort items with grounded points.`
 
-#### 27) Python 코드 실행 카메라-베이스 좌표계 변환 `[Verified]`
+#### 27) Python 코드 실행 카메라-베이스 좌표계 변환
 - **프롬프트:** `Execute script to transform optical frame target to robot base frame and solve IK.`
 
-#### 28) 이종 로봇(휴머노이드+AMR+4족보행) 협동 스케줄링 `[Verified]`
+#### 28) 이종 로봇(휴머노이드+AMR+4족보행) 협동 스케줄링
 - **프롬프트:** `Assign roles across Spot quadruped, Apollo 2 humanoid, and AMR rover with sync barriers.`
 
-#### 29) 양팔 협업 트레이 수평 리프팅 제어 `[Verified]`
+#### 29) 양팔 협업 트레이 수평 리프팅 제어
 - **프롬프트:** `Coordinate dual Franka arms to lift liquid tray keeping tilt < 2.0 degrees.`
 
 ---
 
 ### 8. Vision-Language-Action (VLA) 모터 제어
 
-#### 30) 20Hz VLA 관절 모터 동작 토큰 직접 생성 `[Verified]`
+#### 30) 20Hz VLA 관절 모터 동작 토큰 직접 생성
 - **프롬프트:** `Instruction: 'Grasp handle and pull outward.' Output: 20Hz 7DoF continuous delta actions.`
 
-#### 31) 엣지 디바이스 초고속 정책 적응 (~2.5시간 교정) `[Verified]`
+#### 31) 엣지 디바이스 초고속 정책 적응 (~2.5시간 교정)
 - **파이프라인:** `adapt_edge_policy(base_model='gemini-robotics-2-ondevice', target_hardware='enpire_gripper')`
 
 ---
@@ -282,7 +284,7 @@ ros2 run ros2_gemini_bridge gemini_planner_node
 ## 라이선스 및 이미지 출처
 
 - **텍스트 및 코드**: [MIT 라이선스](../LICENSE) 하에 배포됩니다.
-- **이미지 및 시각 데모**: `[Verified]`로 표시된 데모 이미지는 Google DeepMind의 공식 기술 보고서 및 블로그에서 인용되었으며, 교육 및 연구 목적으로만 사용됩니다. 재배포 시 원본 라이선스를 확인하십시오.
+- **이미지 및 시각 데모**: `assets/`의 데모 이미지는 Google DeepMind의 공식 기술 보고서 및 블로그에서 인용되었으며, 교육 및 연구 목적으로만 사용됩니다. 재배포 시 원본 라이선스를 확인하십시오.
 
 ---
 

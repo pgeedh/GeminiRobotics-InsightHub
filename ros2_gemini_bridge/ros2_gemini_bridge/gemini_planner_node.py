@@ -29,7 +29,7 @@ except ImportError:
         def declare_parameter(self, name, default): pass
         def get_parameter(self, name):
             class Param:
-                value = "gemini-robotics-er-2"
+                value = "gemini-robotics-er-2-preview"
             return Param()
 
 from google import genai
@@ -44,13 +44,13 @@ class GeminiPlannerNode(Node):
         self.logger.info("Initializing Gemini Robotics ER 2 Planner Bridge...")
 
         if ROS2_AVAILABLE:
-            self.declare_parameter('model', 'gemini-robotics-er-2')
+            self.declare_parameter('model', 'gemini-robotics-er-2-preview')
             self.model_name = self.get_parameter('model').get_parameter_value().string_value
             self.plan_pub = self.create_publisher(String, '/gemini/execution_plan', 10)
             self.goal_sub = self.create_subscription(String, '/gemini/goal_command', self.goal_callback, 10)
             self.logger.info("Listening for robot goal commands on /gemini/goal_command")
         else:
-            self.model_name = os.getenv("GEMINI_ROBOTICS_MODEL", "gemini-robotics-er-2")
+            self.model_name = os.getenv("GEMINI_ROBOTICS_MODEL", "gemini-robotics-er-2-preview")
 
         api_key = os.getenv("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
         if api_key:
@@ -58,7 +58,7 @@ class GeminiPlannerNode(Node):
             self.logger.info("✅ Gemini API Client connected.")
         else:
             self.client = None
-            self.logger.warn("⚠️ GEMINI_API_KEY not set. Running in simulation fallback mode.")
+            self.logger.warn("⚠️ GEMINI_API_KEY not set. No model queries will run and nothing will be published.")
 
     def goal_callback(self, msg: 'String'):
         command = msg.data
@@ -91,24 +91,18 @@ class GeminiPlannerNode(Node):
                     contents=prompt,
                     config=types.GenerateContentConfig(
                         temperature=0.1,
-                        thinking_config=types.ThinkingConfig(thinking_budget=1024)
+                        thinking_config=types.ThinkingConfig(thinking_level='medium'),
+                        response_mime_type='application/json'
                     )
                 )
                 plan_json = response.text
             except Exception as e:
-                self.logger.warn(f"Planner API call error: {e}. Falling back to simulation.")
+                self.logger.error(f"Planner API call failed, publishing nothing: {e}")
+                return
 
         if not plan_json:
-            plan_json = json.dumps({
-                "task": command,
-                "steps": [
-                    {"step_id": 1, "action": "navigate_to", "target": "workstation_alpha", "params": {"clearance_m": 0.5}},
-                    {"step_id": 2, "action": "perceive_target", "target": "target_item", "params": {}},
-                    {"step_id": 3, "action": "grasp", "target": "target_item", "params": {"arm": "right", "force_n": 16}},
-                    {"step_id": 4, "action": "navigate_to", "target": "dropoff_zone", "params": {"clearance_m": 0.5}},
-                    {"step_id": 5, "action": "place", "target": "dropoff_bin", "params": {"arm": "right"}}
-                ]
-            }, indent=2)
+            self.logger.warn("No model output, publishing nothing.")
+            return
 
         self.logger.info(f"Published Plan: {plan_json[:120]}...")
         if ROS2_AVAILABLE:
@@ -131,7 +125,7 @@ def main(args=None):
         print("[ROS 2 Not Found] Executing GeminiPlannerNode in standalone test mode...")
         node = GeminiPlannerNode()
         node.generate_plan("Pick up the red gear on conveyor 1 and place it in bin 3")
-        print("✅ Standalone planning cycle executed successfully.")
+        print("Standalone planning cycle finished.")
 
 if __name__ == '__main__':
     main()

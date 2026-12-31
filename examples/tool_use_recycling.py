@@ -1,6 +1,5 @@
-from google import genai
-from google.genai import types
 import os
+import sys
 import time
 import json
 from dotenv import load_dotenv
@@ -13,21 +12,12 @@ from dotenv import load_dotenv
 # -------------------------------------------------------------------------
 
 load_dotenv()
-api_key = os.getenv("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
 
-DEFAULT_MODEL = os.getenv("GEMINI_ROBOTICS_MODEL", "gemini-robotics-er-2")
-FALLBACK_MODELS = [
-    "gemini-robotics-er-2",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash"
-]
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from gemini_client import EXAMPLE_BANNER, generate, has_api_key
 
-if api_key:
-    client = genai.Client(api_key=api_key)
-    print("[INFO] Gemini API Key loaded.")
-else:
-    client = None
-    print("[INFO] GEMINI_API_KEY not configured. Running in simulation mode.")
+if not has_api_key():
+    print("[INFO] GEMINI_API_KEY not set. Only hand-written example output will be shown.")
 
 def query_local_facility_rules(material: str, location: str = "San Francisco") -> str:
     """Queries local municipality recycling facility capabilities."""
@@ -46,34 +36,24 @@ def query_local_facility_rules(material: str, location: str = "San Francisco") -
 def run_agentic_robot(item_description: str, location: str = "San Jose, CA"):
     print(f"\n[AGENT] Robot observing item: '{item_description}' in '{location}'...")
     
-    if client:
-        try:
-            prompt = f"""
-            The robot arm camera observes: '{item_description}'.
-            Location: '{location}'.
-            Use Google Search grounding or query local facility rules to determine:
-            1. Waste stream (Compost, Recycle, Landfill, Hazardous).
-            2. Handling precaution (e.g. fire hazard, puncture risk).
-            3. Target bin placement location.
-            """
-            response = client.models.generate_content(
-                model=DEFAULT_MODEL,
-                contents=[prompt],
-                config=types.GenerateContentConfig(
-                    tools=[types.Tool(google_search=types.GoogleSearch())],
-                    temperature=0.2
-                )
-            )
-            print("\nLive Agentic Reasoning Result:")
-            print(response.text)
-            return response.text
-        except Exception as e:
-            print(f"[WARN] Live API call failed: {e}. Falling back to simulation...")
-
-    sim_res = simulate_agentic_decision(item_description, location)
-    print("\nSimulated Agentic Decision:")
-    print(sim_res)
-    return sim_res
+    if has_api_key():
+        from google.genai import types
+        prompt = f"""
+        The robot arm camera observes: '{item_description}'.
+        Location: '{location}'.
+        Use Google Search grounding to determine:
+        1. Waste stream (Compost, Recycle, Landfill, Hazardous).
+        2. Handling precaution (e.g. fire hazard, puncture risk).
+        3. Target bin placement location.
+        """
+        result = generate([prompt], temperature=0.2,
+                          tools=[types.Tool(google_search=types.GoogleSearch())])
+        print("\nLive Agentic Reasoning Result:")
+    else:
+        result = simulate_agentic_decision(item_description, location)
+        print("\n" + EXAMPLE_BANNER)
+    print(result)
+    return result
 
 def simulate_agentic_decision(item: str, location: str) -> str:
     rule = query_local_facility_rules(item, location)

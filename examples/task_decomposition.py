@@ -1,6 +1,5 @@
-from google import genai
-from google.genai import types
 import os
+import sys
 import json
 import re
 from typing import List, Optional, Dict, Any
@@ -15,25 +14,12 @@ from dotenv import load_dotenv
 # -------------------------------------------------------------------------
 
 load_dotenv()
-api_key = os.getenv("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
 
-DEFAULT_MODEL = os.getenv("GEMINI_ROBOTICS_MODEL", "gemini-robotics-er-2")
-FALLBACK_MODELS = [
-    "gemini-robotics-er-2",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash"
-]
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from gemini_client import DEFAULT_MODEL, EXAMPLE_BANNER, generate, has_api_key
 
-if not api_key:
-    print("[INFO] GEMINI_API_KEY not configured. Running with simulated planner.")
-    client = None
-else:
-    print("[INFO] Gemini API Key loaded.")
-    try:
-        client = genai.Client(api_key=api_key)
-    except Exception as e:
-        print(f"[ERROR] Error initializing client: {e}")
-        client = None
+if not has_api_key():
+    print("[INFO] GEMINI_API_KEY not set. Only hand-written example output will be shown.")
 
 class PlanStep(BaseModel):
     step_id: int = Field(description="Sequential index of the step")
@@ -59,30 +45,18 @@ Always decompose missions into structured kinematic steps with ASIMOV safety che
 def plan_mission(mission_goal: str, model_name: str = DEFAULT_MODEL) -> Optional[RobotTaskPlan]:
     print(f"\n[PLANNER] Planning robot mission: '{mission_goal}' (Model: {model_name})...")
     
-    if client:
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=[
-                    ROBOT_SYSTEM_PROMPT,
-                    f"Create an executable whole-body robot plan for: '{mission_goal}'"
-                ],
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    response_schema=RobotTaskPlan,
-                    temperature=0.1,
-                    thinking_config=types.ThinkingConfig(thinking_budget=2048)
-                )
-            )
-            plan_obj = RobotTaskPlan.model_validate_json(response.text)
-            print_plan(plan_obj)
-            return plan_obj
-        except Exception as e:
-            print(f"[WARN] API call error: {e}. Running simulated planner...")
-
-    sim_plan = generate_simulated_plan(mission_goal)
-    print_plan(sim_plan)
-    return sim_plan
+    if has_api_key():
+        text = generate(
+            [ROBOT_SYSTEM_PROMPT, f"Create an executable whole-body robot plan for: '{mission_goal}'"],
+            model=model_name, temperature=0.1,
+            response_mime_type="application/json", response_json_schema=RobotTaskPlan.model_json_schema(),
+        )
+        plan = RobotTaskPlan.model_validate_json(text)
+    else:
+        print("\n" + EXAMPLE_BANNER)
+        plan = generate_simulated_plan(mission_goal)
+    print_plan(plan)
+    return plan
 
 def generate_simulated_plan(mission_goal: str) -> RobotTaskPlan:
     return RobotTaskPlan(

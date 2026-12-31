@@ -19,9 +19,9 @@ except ImportError:
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 
-API_KEY = os.getenv("GEMINI_API_KEY")
+from gemini_client import DEFAULT_MODEL, EXAMPLE_BANNER, generate, has_api_key
 
-def run_fleet_recipe(mission: str = "Relocate 25kg motor from dock to workstation", model_name: str = "gemini-robotics-er-2"):
+def run_fleet_recipe(mission: str = "Relocate 25kg motor from dock to workstation", model_name: str = DEFAULT_MODEL):
     print("=" * 60)
     print("Recipe 5: Multi-Agent Fleet Coordination")
     print(f"Target Model: {model_name}")
@@ -41,19 +41,11 @@ def run_fleet_recipe(mission: str = "Relocate 25kg motor from dock to workstatio
     Return JSON format.
     """
 
-    if API_KEY:
-        try:
-            from google import genai
-            client = genai.Client(api_key=API_KEY)
-            response = client.models.generate_content(
-                model=model_name,
-                contents=[prompt]
-            )
-            print("\n[LIVE FLEET ORCHESTRATION]")
-            print(response.text)
-            return response.text
-        except Exception as e:
-            print(f"[WARN] Live API call failed ({e}). Running simulated recipe...")
+    if has_api_key():
+        text = generate([prompt], model=model_name)
+        print("\n[LIVE FLEET ORCHESTRATION]")
+        print(text)
+        return text
 
     sim_schedule = {
         "mission_title": "Heavy Payload Relocation with Pre-Inspection",
@@ -88,13 +80,13 @@ def run_fleet_recipe(mission: str = "Relocate 25kg motor from dock to workstatio
             }
         ]
     }
-    print("\n[GROUNDED RECIPE OUTPUT]")
+    print("\n" + EXAMPLE_BANNER)
     print(json.dumps(sim_schedule, indent=2))
     return json.dumps(sim_schedule)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Recipe 5: Multi-Agent Fleet Coordination")
     parser.add_argument("--mission", default="Relocate 25kg motor from dock to workstation", help="Mission description")
-    parser.add_argument("--model", default="gemini-robotics-er-2", help="Model ID")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help="Model ID")
     args = parser.parse_args()
     run_fleet_recipe(args.mission, args.model)

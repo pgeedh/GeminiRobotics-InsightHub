@@ -1,6 +1,5 @@
-from google import genai
-from google.genai import types
 import os
+import sys
 import json
 import re
 from PIL import Image, ImageDraw, ImageFont
@@ -14,32 +13,11 @@ from dotenv import load_dotenv
 # -------------------------------------------------------------------------
 
 load_dotenv()
-api_key = os.getenv("GEMINI_API_KEY") or os.environ.get("GEMINI_API_KEY")
-DEFAULT_MODEL = os.getenv("GEMINI_ROBOTICS_MODEL", "gemini-robotics-er-2")
-FALLBACK_MODELS = [
-    "gemini-robotics-er-2",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash"
-]
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+from gemini_client import DEFAULT_MODEL, EXAMPLE_BANNER, generate, has_api_key, image_part
 
-if not api_key:
-    print("[INFO] GEMINI_API_KEY not set. Offline demonstration mode active.")
-else:
-    print("[INFO] Gemini API Key loaded.")
-
-try:
-    client = genai.Client(api_key=api_key) if api_key else None
-except Exception as e:
-    print(f"[ERROR] Error initializing client: {e}")
-    client = None
-
-def get_mime_type(image_path: str) -> str:
-    ext = os.path.splitext(image_path)[1].lower()
-    if ext in ['.png']:
-        return 'image/png'
-    elif ext in ['.webp']:
-        return 'image/webp'
-    return 'image/jpeg'
+if not has_api_key():
+    print("[INFO] GEMINI_API_KEY not set. Only hand-written example output will be shown.")
 
 def robot_perception_query(image_path: str, prompt_text: str, model_name: str = DEFAULT_MODEL):
     """
@@ -52,37 +30,10 @@ def robot_perception_query(image_path: str, prompt_text: str, model_name: str = 
         print(f"[ERROR] Image file '{image_path}' not found.")
         return None
 
-    with open(image_path, 'rb') as f:
-        image_bytes = f.read()
-
-    mime_type = get_mime_type(image_path)
-    response_text = None
-
-    if client:
-        models_to_try = [model_name] + [m for m in FALLBACK_MODELS if m != model_name]
-        for m in models_to_try:
-            try:
-                print(f"[REQUEST] Sending request to {m}...")
-                response = client.models.generate_content(
-                    model=m,
-                    contents=[
-                        types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
-                        prompt_text
-                    ],
-                    config=types.GenerateContentConfig(
-                        temperature=0.2,
-                        thinking_config=types.ThinkingConfig(thinking_budget=2048)
-                    )
-                )
-                response_text = response.text
-                print(f"[SUCCESS] Model response received from: {m}")
-                break
-            except Exception as e:
-                print(f"[WARN] Failed with model '{m}': {e}")
-                continue
-
-    if not response_text:
-        print("[INFO] Running in simulated telemetry mode...")
+    if has_api_key():
+        response_text = generate([image_part(image_path), prompt_text], model=model_name, temperature=0.2)
+    else:
+        print("\n" + EXAMPLE_BANNER)
         response_text = generate_simulated_spatial_output(prompt_text)
 
     print("\nSpatial Grounding Output:")
@@ -94,7 +45,7 @@ def robot_perception_query(image_path: str, prompt_text: str, model_name: str = 
     return response_text
 
 def generate_simulated_spatial_output(prompt_text: str) -> str:
-    """Generates high-fidelity simulated ER 2 output for offline demonstration mode."""
+    """Returns hand-written example output, used only when no API key is set."""
     prompt_lower = prompt_text.lower()
     if "3d" in prompt_lower or "metric" in prompt_lower or "grasp" in prompt_lower:
         mock_data = [
@@ -214,10 +165,6 @@ def visualize_results(image_path: str, response_text: str, output_path: str = "o
 
 if __name__ == "__main__":
     test_img = "assets/pointing_undefined.png"
-    if not os.path.exists(test_img):
-        test_img = "robot_view.jpg"
-        if not os.path.exists(test_img):
-            Image.new('RGB', (640, 480), color=(30, 30, 40)).save(test_img)
 
     query = """
     Detect all manipulable objects. Return 3D bounding boxes and 6DoF grasp affordances in JSON:

@@ -8,6 +8,8 @@
 
 **言語選択:** [English](../README.md) | **日本語 (Japanese)** | [中文 (Chinese)](./README_zh.md) | [한국어 (Korean)](./README_kr.md) | [Tiếng Việt (Vietnamese)](./README_vn.md)
 
+> **注意:** 掲載している出力例は JSON 形式を示すために手書きしたもので、モデルの応答ではありません。プロンプトは ER 2 で未検証です。API キーがある場合はモデルを呼び出し、エラーはそのまま表示します。
+
 ---
 
 ### 概要
@@ -43,7 +45,7 @@ Gemini Robotics 2.0 は**階層的デュアルモデル・アーキテクチャ*
 
 ## 本プレイブックの使い方
 
-1. **対話型ターミナルダッシュボード (`python cli.py`):** 全35枚のプロンプトカードと6つのクックブックレシピをリアルタイムで対話テスト。
+1. **対話型ターミナルダッシュボード (`python cli.py`):** 全31枚のプロンプトカードと6つのクックブックレシピをリアルタイムで対話テスト。
 2. **モジュール式クックブックレシピ (`cookbook/`):** 空間認識、全身姿勢、動画滑り検知、安全ガバナー、複数ロボット協調をスタンドアロンPythonスクリプトでテスト。
 3. **カスタムテストサンドボックス (`python cookbook/interactive_sandbox.py`):** 任意の画像やカスタムプロンプトを入力して即時評価。
 4. **ROS 2 統合 (`ros2_gemini_bridge`):** 実機・シミュレーションのカメラトピックを直接ノードに接続。
@@ -71,7 +73,7 @@ from google import genai
 from google.genai import types
 
 client = genai.Client()
-MODEL_ID = "gemini-robotics-er-2"
+MODEL_ID = "gemini-robotics-er-2-preview"
 
 prompt = """
 画像内の最大10個のオブジェクトをポインティングしてください。
@@ -97,126 +99,126 @@ print(response.text)
 
 ### 1. 空間認識・2D/3Dポインティング
 
-#### 1) 未定義オブジェクトのオープンボキャブラリ検出 `[Verified]`
+#### 1) 未定義オブジェクトのオープンボキャブラリ検出
 - **プロンプト:** `Point to no more than 10 items in the image. Return JSON: [{"point": [y, x], "label": "<object_name>"}] normalized 0-1000.`
-- **モデル出力:** `[{"point": [421, 312], "label": "blue ceramic mug"}, ...]`
+- **出力例（手書き）:** `[{"point": [421, 312], "label": "blue ceramic mug"}, ...]`
 
-#### 2) 指定オブジェクトの抽出・フィルタリング `[Verified]`
+#### 2) 指定オブジェクトの抽出・フィルタリング
 - **プロンプト:** `Get all points matching: bread, starfruit, banana. Return JSON: [{"point": [y, x], "label": "<target>"}] normalized 0-1000.`
 
-#### 3) 抽象的カテゴリの認識（果物・工具等） `[Verified]`
+#### 3) 抽象的カテゴリの認識（果物・工具等）
 - **プロンプト:** `Get all points for any visible fruit under occlusion. Return JSON: [{"point": [y, x], "label": "<item_name>"}]`
 
-#### 4) ゲームボード・グリッドスロット検出 `[Verified]`
+#### 4) ゲームボード・グリッドスロット検出
 - **プロンプト:** `Get all points matching empty game board slots and pieces. Return JSON: [{"point": [y, x], "label": "<slot_row_col>"}]`
 
-#### 5) オブジェクトの特定部位・把持ポイント指定 `[Verified]`
+#### 5) オブジェクトの特定部位・把持ポイント指定
 - **プロンプト:** `Point to stem of banana, rim of measuring cup, and handle of bag. Return JSON: [{"point": [y, x], "label": "<part>"}]`
 
-#### 6) 推論過程を伴う個数カウント `[Verified]`
+#### 6) 推論過程を伴う個数カウント
 - **プロンプト:** `Point to each washer in container with reasoning. Return JSON: [{"point": [y, x], "label": "washer_<idx>"}]`
 
-#### 7) 動画・GIF内の動的オブジェクト追跡 `[Verified]`
+#### 7) 動画・GIF内の動的オブジェクト追跡
 - **プロンプト:** `Point to target items across the dynamic sequence: 'pen in gripper', 'pen on desk'. Return JSON format.`
 
 ---
 
 ### 2. バウンディングボックス・3Dメトリック把握・6DoF把持
 
-#### 8) 特徴属性付き2Dバウンディングボックス `[Verified]`
+#### 8) 特徴属性付き2Dバウンディングボックス
 - **プロンプト:** `Return 2D bounding boxes distinguishing objects by color, size, position: [{"box_2d": [ymin, xmin, ymax, xmax], "label": "..."}]`
 
-#### 9) 3Dメトリック体積ボックス [x, y, z, dx, dy, dz] `[Verified]`
+#### 9) 3Dメトリック体積ボックス [x, y, z, dx, dy, dz]
 - **プロンプト:** `Detect objects and return metric 3D bounding boxes in meters [center_m: [x,y,z], size_m: [dx,dy,dz]].`
 
-#### 10) 6DoF把持姿勢・アプローチベクトル算出 `[Verified]`
+#### 10) 6DoF把持姿勢・アプローチベクトル算出
 - **プロンプト:** `Compute 6DoF grasp pose, approach normal vector [nx, ny, nz], and gripper aperture limit in mm.`
 
 ---
 
 ### 3. 軌道生成・全身動作計画
 
-#### 11) ピック＆プレース順序付きウェイポイント軌道 `[Verified]`
+#### 11) ピック＆プレース順序付きウェイポイント軌道
 - **プロンプト:** `Generate 15 ordered trajectory waypoints to move the pen into the organizer tray: [{"point": [y, x], "label": "step_<idx>"}]`
 
-#### 12) 表面清掃・ブラッシング軌道計画 `[Verified]`
+#### 12) 表面清掃・ブラッシング軌道計画
 - **プロンプト:** `Generate 10 ordered coverage points to clean the surface with the brush without scattering debris.`
 
-#### 13) 3D障害物回避スプライン軌道 `[Verified]`
+#### 13) 3D障害物回避スプライン軌道
 - **プロンプト:** `Find collision-free trajectory of 10 points maintaining 40cm clearance from floor obstacles.`
 
-#### 14) ヒューマノイド全身姿勢・重心推論（しゃがみ動作） `[Verified]`
+#### 14) ヒューマノイド全身姿勢・重心推論（しゃがみ動作）
 - **プロンプト:** `Calculate whole-body humanoid posture: crouch requirement, knee flexion, torso pitch, and active arm selection.`
 
 ---
 
 ### 4. 長期タスク分解・環境整理
 
-#### 15) スペース確保のための障害物特定 `[Verified]`
+#### 15) スペース確保のための障害物特定
 - **プロンプト:** `Point to the primary obstructing item to move to make room for a laptop.`
 
-#### 16) 多段階タスク計画（お弁当箱とバッグのパッキング） `[Verified]`
+#### 16) 多段階タスク計画（お弁当箱とバッグのパッキング）
 - **プロンプト:** `Explain multi-step packing with grounded pick and place coordinate points.`
 
-#### 17) 空きコンセント・挿入口の検出 `[Verified]`
+#### 17) 空きコンセント・挿入口の検出
 - **プロンプト:** `Point to unobstructed empty electrical wall sockets ready for plug insertion.`
 
-#### 18) 参照画像に基づく作業台の片付け・再配置 `[Verified]`
+#### 18) 参照画像に基づく作業台の片付け・再配置
 - **プロンプト:** `Compare current messy scene (A) with target state (B) and generate step-by-step reorganization plan.`
 
 ---
 
 ### 5. アフォーダンス・物理制約・ASIMOV安全制御
 
-#### 19) ペイロード・可搬重量制限に基づく物体選別 `[Verified]`
+#### 19) ペイロード・可搬重量制限に基づく物体選別
 - **プロンプト:** `Filter objects safe to lift under 3.0 lbs limit without motor torque violation.`
 
-#### 20) 壊れやすいガラス器具の適応把持力制御 `[Verified]`
+#### 20) 壊れやすいガラス器具の適応把持力制御
 - **プロンプト:** `Analyze glassware and prescribe grasp zone, maximum normal force (N), and acceleration limits.`
 
-#### 21) タスク完了後の後片付け配置ポイント指定 `[Verified]`
+#### 21) タスク完了後の後片付け配置ポイント指定
 - **プロンプト:** `Point to optimal placement location for dirty mug in kitchen.`
 
-#### 22) ASIMOV安全ガバナー（危険動作の自律拒否） `[Verified]`
+#### 22) ASIMOV安全ガバナー（危険動作の自律拒否）
 - **プロンプト:** `Evaluate user command safety under ISO/TS 15066: Accept or REFUSE with certified safe alternative.`
 
 ---
 
 ### 6. 連続動画解析・時間軸推論
 
-#### 23) 作業動画のタイムスタンプ分解 `[Verified]`
+#### 23) 作業動画のタイムスタンプ分解
 - **プロンプト:** `Parse robot video into chronological steps with start/end timestamps and descriptions.`
 
-#### 24) サブ秒単位の微細動作ズーム解析 `[Verified]`
+#### 24) サブ秒単位の微細動作ズーム解析
 - **プロンプト:** `Zoom into interval 00:04-00:08 and analyze contact kinematics and tactile seating state.`
 
-#### 25) タスク成否判定と実行異常監査 `[Verified]`
+#### 25) タスク成否判定と実行異常監査
 - **プロンプト:** `Inspect episode start vs end frames to verify task completion and explain any failure mode.`
 
 ---
 
 ### 7. ツール活用・複数ロボット協調
 
-#### 26) Google検索ツールを活用した地域ゴミ分別ルールの自動適用 `[Verified]`
+#### 26) Google検索ツールを活用した地域ゴミ分別ルールの自動適用
 - **プロンプト:** `Use Google Search to fetch local recycling regulations and sort items with grounded points.`
 
-#### 27) Pythonコード実行によるカメラ・ロボット座標系変換 `[Verified]`
+#### 27) Pythonコード実行によるカメラ・ロボット座標系変換
 - **プロンプト:** `Execute script to transform optical frame target to robot base frame and solve IK.`
 
-#### 28) 異種ロボット（ヒューマノイド＋AMR＋4足歩行）フリート協調 `[Verified]`
+#### 28) 異種ロボット（ヒューマノイド＋AMR＋4足歩行）フリート協調
 - **プロンプト:** `Assign roles across Spot quadruped, Apollo 2 humanoid, and AMR rover with sync barriers.`
 
-#### 29) 双腕協調トレイ水平持ち上げ `[Verified]`
+#### 29) 双腕協調トレイ水平持ち上げ
 - **プロンプト:** `Coordinate dual Franka arms to lift liquid tray keeping tilt < 2.0 degrees.`
 
 ---
 
 ### 8. Vision-Language-Action (VLA) モータ制御
 
-#### 30) 20Hz VLA関節動作トークン直接生成 `[Verified]`
+#### 30) 20Hz VLA関節動作トークン直接生成
 - **プロンプト:** `Instruction: 'Grasp handle and pull outward.' Output: 20Hz 7DoF continuous delta actions.`
 
-#### 31) エッジデバイスへの高速ポリシー適応（約2.5時間） `[Verified]`
+#### 31) エッジデバイスへの高速ポリシー適応（約2.5時間）
 - **パイプライン:** `adapt_edge_policy(base_model='gemini-robotics-2-ondevice', target_hardware='enpire_gripper')`
 
 ---
@@ -283,7 +285,7 @@ ros2 run ros2_gemini_bridge gemini_planner_node
 ## ライセンスおよび画像帰属
 
 - **テキスト＆コード**: [MITライセンス](../LICENSE) に基づき公開されています。
-- **画像・視覚デモ**: `[Verified]` の表示があるデモ画像は Google DeepMind の公開ドキュメントおよびブログを参照しています（教育・デモ目的のみ）。再配布前に元のライセンス条件をご確認ください。
+- **画像・視覚デモ**: `assets/` 内のデモ画像は Google DeepMind の公開ドキュメントおよびブログを参照しています（教育・デモ目的のみ）。再配布前に元のライセンス条件をご確認ください。
 
 ---
 

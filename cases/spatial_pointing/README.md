@@ -1,7 +1,7 @@
 # Case: Multi-Object Spatial Pointing Grounding
 
 **Description:** Identifies manipulable items on an industrial table and outputs normalized 2D coordinate points `[y, x]`.  
-**Target Model:** `gemini-robotics-er-2`  
+**Target Model:** `gemini-robotics-er-2-preview`  
 **Primary Source:** [Google Developers Blog: Building Physical Agents with Gemini Robotics](https://developers.googleblog.com/en/building-the-next-generation-of-physical-agents-with-gemini-robotics-er-15/)
 
 ### Prompt

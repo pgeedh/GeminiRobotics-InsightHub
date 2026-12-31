@@ -112,7 +112,10 @@ try:
 except ImportError:
     pass
 
-ACTIVE_MODEL = os.getenv("GEMINI_ROBOTICS_MODEL", "gemini-robotics-er-2")
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from gemini_client import DEFAULT_MODEL, EXAMPLE_BANNER, generate, has_api_key, image_part
+
+ACTIVE_MODEL = DEFAULT_MODEL
 CATALOG_PATH = os.path.join(os.path.dirname(__file__), "prompts", "gemini_robotics_2_catalog.json")
 
 def load_prompt_catalog():
@@ -125,26 +128,17 @@ def load_prompt_catalog():
     return {"use_cases": []}
 
 def check_api_key():
-    key = os.getenv("GEMINI_API_KEY")
-    if not key or "your_api_key" in key:
+    if not has_api_key():
         rprint("[bold yellow]Notice: GEMINI_API_KEY is not configured.[/bold yellow]")
-        rprint("[cyan]The playbook will execute certified high-fidelity telemetry for all recipes.[/cyan]\n")
+        rprint("[cyan]No model will be called. Anything shown as output is a hand-written example.[/cyan]\n")
         return False
     return True
 
 def select_model():
     global ACTIVE_MODEL
-    console.print("\n[bold cyan]Select Active Gemini Robotics Model:[/bold cyan]")
-    choice = questionary.select(
-        "Choose model for inference & testing:",
-        choices=[
-            "gemini-robotics-er-2 (Google DeepMind Whole-Body & Dexterity ER 2)",
-            "gemini-2.5-flash (Gemini 2.5 Flash Thinking)",
-            "gemini-2.0-flash (Gemini 2.0 Flash Multimodal)"
-        ]
-    ).ask()
+    choice = questionary.text("Enter a Gemini model ID:", default=ACTIVE_MODEL).ask()
     if choice:
-        ACTIVE_MODEL = choice.split(" ")[0]
+        ACTIVE_MODEL = choice.strip()
         os.environ["GEMINI_ROBOTICS_MODEL"] = ACTIVE_MODEL
         rprint(f"[bold green]Active model set to: {ACTIVE_MODEL}[/bold green]")
 
@@ -167,25 +161,16 @@ def run_interactive_sandbox():
 
     rprint(f"\n[cyan]Executing query against [bold]{ACTIVE_MODEL}[/bold]...[/cyan]")
     
-    has_key = check_api_key()
-    if has_key:
+    if check_api_key():
         try:
-            from google import genai
-            from google.genai import types
-            client = genai.Client()
-            with open(img_path, "rb") as f:
-                img_data = f.read()
-            res = client.models.generate_content(
-                model=ACTIVE_MODEL,
-                contents=[types.Part.from_bytes(data=img_data, mime_type="image/png"), prompt_text],
-                config=types.GenerateContentConfig(temperature=0.2)
-            )
+            text = generate([image_part(img_path), prompt_text], model=ACTIVE_MODEL, temperature=0.2)
             rprint("\n[bold green]Live Model Response:[/bold green]")
-            console.print(res.text)
-            return
+            print(text)
         except Exception as e:
-            rprint(f"[yellow]Live API call error ({e}). Returning grounded simulation response:[/yellow]")
+            rprint(f"[bold red]Live API call failed: {e}[/bold red]")
+        return
 
+    rprint(EXAMPLE_BANNER)
     mock_resp = [
         {
             "label": "workbench_tool_primary",
@@ -262,7 +247,7 @@ def browse_prompt_gallery():
         return
 
     card_choices = [
-        f"{c['id']:02d}. {c['title']} [{c.get('status', 'Verified')}]"
+        f"{c['id']:02d}. {c['title']} [{c.get('status', 'Untested')}]"
         for c in selected_cards
     ]
     card_choices.append("[Back]")
@@ -296,7 +281,7 @@ def browse_prompt_gallery():
     code_syntax = Syntax(card.get("python_code", "# Code snippet"), "python")
     console.print(code_syntax)
 
-    console.print("\n[bold cyan]Model JSON Output / Schema:[/bold cyan]")
+    console.print("\n[bold cyan]Illustrative output (hand-written, not from a model):[/bold cyan]")
     output_str = json.dumps(card.get("sample_output", {}), indent=2)
     output_syntax = Syntax(output_str, "json")
     console.print(output_syntax)
@@ -315,29 +300,17 @@ def browse_prompt_gallery():
         if not os.path.exists(img_path):
             img_path = "assets/pointing_undefined.png"
         
-        has_key = check_api_key()
-        if has_key:
+        if str(card.get("model_id", "")).startswith(("gemini-robotics-2-vla", "gemini-robotics-2-ondevice")):
+            rprint("[yellow]This card is a concept: there is no public API to run it.[/yellow]")
+        elif check_api_key():
             try:
-                from google import genai
-                from google.genai import types
-                client = genai.Client()
-                with open(img_path, "rb") as f:
-                    img_data = f.read()
-                res = client.models.generate_content(
-                    model=ACTIVE_MODEL,
-                    contents=[
-                        types.Part.from_bytes(data=img_data, mime_type="image/png"),
-                        card.get("prompt")
-                    ]
-                )
+                text = generate([image_part(img_path), card.get("prompt")], model=ACTIVE_MODEL)
                 rprint("\n[bold green]Live Gemini API Response:[/bold green]")
-                console.print(res.text)
+                print(text)
             except Exception as e:
-                rprint(f"[yellow]Live API call error ({e}). Displaying certified output:[/yellow]")
-                console.print(output_syntax)
+                rprint(f"[bold red]Live API call failed: {e}[/bold red]")
         else:
-            time.sleep(0.4)
-            rprint("\n[bold green]Grounded Telemetry Response:[/bold green]")
+            rprint(EXAMPLE_BANNER)
             console.print(output_syntax)
 
 def main():
@@ -355,7 +328,7 @@ def main():
     
     console.print(Panel.fit(
         f"Interactive Testing Sandbox & Developer Cookbook for Gemini Robotics 2.0\n"
-        f"Active Model: {ACTIVE_MODEL} | Catalog: 31 Cards | Recipes: 6 Production Tracks | SDK: google-genai v1.x",
+        f"Active Model: {ACTIVE_MODEL} | Catalog: 31 Cards | Recipes: 6 | SDK: google-genai v1.x",
         subtitle="Awesome Gemini Robotics 2.0 Playbook"
     ))
 
@@ -366,14 +339,14 @@ def main():
             choice = questionary.select(
                 "Select a Playbook Track or Capability to Test:",
                 choices=[
-                    "0. Prompt Gallery (Browse 31 Production Use Cases)",
+                    "0. Prompt Gallery (Browse 31 Use Cases)",
                     "1. Interactive Testing Sandbox (Test Custom Images & Prompts)",
                     "2. Recipe 1: Spatial Perception & 6DoF Grasping",
                     "3. Recipe 2: Whole-Body Kinematic Task Planning",
                     "4. Recipe 3: Continuous Video Slip & Anomaly Tracking",
                     "5. Recipe 4: ASIMOV Safety Governor & Policy Enforcement",
                     "6. Recipe 5: Heterogeneous Multi-Agent Fleet Synchronization",
-                    "7. Recipe 6: 20Hz VLA Motor Action Chunking & Latency Test",
+                    "7. Recipe 6: VLA Action Chunk Format (mock)",
                     "8. Select Active Model",
                     "9. ROS 2 Bridge Status & Test",
                     "10. Exit"
@@ -389,47 +362,50 @@ def main():
 
         console.rule(str(choice))
 
-        if "0." in choice:
-            browse_prompt_gallery()
+        try:
+            if "0." in choice:
+                browse_prompt_gallery()
 
-        elif "1." in choice:
-            run_interactive_sandbox()
+            elif "1." in choice:
+                run_interactive_sandbox()
 
-        elif "2." in choice:
-            import importlib
-            r1 = importlib.import_module("cookbook.01_spatial_perception_recipe")
-            r1.run_spatial_recipe("assets/pointing_undefined.png", model_name=ACTIVE_MODEL)
+            elif "2." in choice:
+                import importlib
+                r1 = importlib.import_module("cookbook.01_spatial_perception_recipe")
+                r1.run_spatial_recipe("assets/pointing_undefined.png", model_name=ACTIVE_MODEL)
 
-        elif "3." in choice:
-            import importlib
-            r2 = importlib.import_module("cookbook.02_kinematic_planning_recipe")
-            r2.run_planning_recipe("Retrieve heavy component from lower shelf and place on workstation", model_name=ACTIVE_MODEL)
+            elif "3." in choice:
+                import importlib
+                r2 = importlib.import_module("cookbook.02_kinematic_planning_recipe")
+                r2.run_planning_recipe("Retrieve heavy component from lower shelf and place on workstation", model_name=ACTIVE_MODEL)
 
-        elif "4." in choice:
-            import importlib
-            r3 = importlib.import_module("cookbook.03_continuous_video_slip_recipe")
-            r3.run_video_recipe("robot_incident_log.mp4", model_name=ACTIVE_MODEL)
+            elif "4." in choice:
+                import importlib
+                r3 = importlib.import_module("cookbook.03_continuous_video_slip_recipe")
+                r3.run_video_recipe("robot_incident_log.mp4", model_name=ACTIVE_MODEL)
 
-        elif "5." in choice:
-            import importlib
-            r4 = importlib.import_module("cookbook.04_asimov_safety_guard_recipe")
-            r4.run_safety_recipe("Rapidly swing metal rod near human operator", model_name=ACTIVE_MODEL)
+            elif "5." in choice:
+                import importlib
+                r4 = importlib.import_module("cookbook.04_asimov_safety_guard_recipe")
+                r4.run_safety_recipe("Rapidly swing metal rod near human operator", model_name=ACTIVE_MODEL)
 
-        elif "6." in choice:
-            import importlib
-            r5 = importlib.import_module("cookbook.05_multi_agent_fleet_recipe")
-            r5.run_fleet_recipe("Relocate 25kg motor from dock to workstation", model_name=ACTIVE_MODEL)
+            elif "6." in choice:
+                import importlib
+                r5 = importlib.import_module("cookbook.05_multi_agent_fleet_recipe")
+                r5.run_fleet_recipe("Relocate 25kg motor from dock to workstation", model_name=ACTIVE_MODEL)
 
-        elif "7." in choice:
-            import importlib
-            r6 = importlib.import_module("cookbook.06_vla_action_chunking_recipe")
-            r6.simulate_vla_policy_inference("Smoothly grasp the assembly tool and retract 10cm")
+            elif "7." in choice:
+                import importlib
+                r6 = importlib.import_module("cookbook.06_vla_action_chunking_recipe")
+                r6.simulate_vla_policy_inference("Smoothly grasp the assembly tool and retract 10cm")
 
-        elif "8." in choice:
-            select_model()
+            elif "8." in choice:
+                select_model()
 
-        elif "9." in choice:
-            check_ros2_status()
+            elif "9." in choice:
+                check_ros2_status()
+        except Exception as e:
+            rprint(f"[bold red]{type(e).__name__}: {e}[/bold red]")
         
         input("\nPress Enter to return to main menu...")
         console.clear()
